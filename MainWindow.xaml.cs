@@ -48,19 +48,44 @@ public partial class MainWindow : Window
     private void PositionPanel()
     {
         var workArea = lastWorkArea = SystemParameters.WorkArea;
-        Width = Math.Min(376, workArea.Width);
-        Height = Math.Min(373, workArea.Height - 12);
+        Width = Math.Min(366, workArea.Width);
+        Height = Math.Min(450, workArea.Height - 12);
         Left = workArea.Left + (workArea.Width - Width) / 2;
         Top = workArea.Top + 6;
-        Details.Width = Width - 24;
-        Details.Height = Height - 2;
+        Details.Width = Width - 2;
         Details.HorizontalAlignment = HorizontalAlignment.Center;
         Details.VerticalAlignment = VerticalAlignment.Top;
         if (expanded)
+            AnimateSize(WidthProperty, Width);
+        UpdatePanelHeight();
+    }
+
+    private void UpdatePanelHeight()
+    {
+        bool showFeedback = Feedback.Visibility == Visibility.Visible;
+        TaskScroll.Visibility = tasks.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        bool showBody = tasks.Length > 0 || showFeedback;
+        TaskBody.Visibility = showBody ? Visibility.Visible : Visibility.Collapsed;
+
+        double contentHeight = HeaderRow.Height.Value + FooterRow.Height.Value;
+        if (showBody)
         {
-            Shell.Width = Width;
-            Shell.Height = Height;
+            contentHeight += TaskBody.Padding.Top + TaskBody.Padding.Bottom + TaskBody.BorderThickness.Top;
+            contentHeight += tasks.Length * (double)FindResource("TaskRowHeight");
+            if (showFeedback)
+            {
+                Feedback.Measure(new Size(Details.Width - TaskBody.Padding.Left - TaskBody.Padding.Right,
+                    double.PositiveInfinity));
+                contentHeight += Math.Ceiling(Feedback.DesiredSize.Height);
+            }
         }
+
+        double target = Math.Min(Height - 2, contentHeight);
+        if (Details.Height == target)
+            return;
+        Details.Height = target;
+        if (expanded)
+            AnimateSize(HeightProperty, target + 2);
     }
 
     private void RefreshDesktop()
@@ -121,7 +146,7 @@ public partial class MainWindow : Window
         double fraction = tasks.Length == 0 ? 0 : (double)completed / tasks.Length;
         bool animate = IsLoaded && SystemParameters.ClientAreaAnimation;
         SmallRing.SetProgress(fraction, animate);
-        LargeRing.SetProgress(fraction, animate);
+        TaskProgress.Value = fraction;
     }
 
     private void EnterShell(object sender, MouseEventArgs e)
@@ -152,7 +177,7 @@ public partial class MainWindow : Window
         Compact.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
         Details.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         AnimateSize(WidthProperty, open ? Width : Compact.Width + 2);
-        AnimateSize(HeightProperty, open ? Height : Compact.Height + 2);
+        AnimateSize(HeightProperty, open ? Details.Height + 2 : Compact.Height + 2);
         var incoming = open ? (UIElement)Details : Compact;
         if (SystemParameters.ClientAreaAnimation)
         {

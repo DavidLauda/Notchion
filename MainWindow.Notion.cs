@@ -218,7 +218,6 @@ public partial class MainWindow
     {
         notion = settings;
         previousStatuses.Clear();
-        SourceLabel.Text = notion is null ? "Sample tasks" : "Notion";
         ConnectLabel.Text = notion is null ? "Connect" : "Settings";
         Connect.ToolTip = notion is null ? "Connect to Notion" : "Task display and Notion settings";
         System.Windows.Automation.AutomationProperties.SetName(Connect, (string)Connect.ToolTip);
@@ -237,6 +236,7 @@ public partial class MainWindow
             TaskList.ItemsSource = tasks;
         }
         UpdateProgress();
+        UpdatePanelHeight();
     }
 
     private void SetNotionBusy(bool busy)
@@ -250,6 +250,7 @@ public partial class MainWindow
     {
         Feedback.Text = message;
         Feedback.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        UpdatePanelHeight();
     }
 
     private static bool IsInvalidResponse(Exception error) =>

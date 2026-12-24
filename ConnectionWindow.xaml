@@ -1,44 +1,30 @@
 <Window x:Class="Notchion.ConnectionWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Notchion · Notion connection" Width="472" SizeToContent="Height"
-        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        Background="#15191B" Foreground="#F4F7F7" FontFamily="Segoe UI" FontSize="14">
-    <Window.Resources>
-        <Style TargetType="Label">
-            <Setter Property="Foreground" Value="#F4F7F7"/>
-            <Setter Property="Padding" Value="0,10,0,5"/>
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="8,5"/>
-        </Style>
-        <Style TargetType="PasswordBox">
-            <Setter Property="Padding" Value="8,5"/>
-        </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="Padding" Value="8,5"/>
-        </Style>
-    </Window.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel Margin="22">
-            <TextBlock Text="Connect to Notion" FontSize="24" FontWeight="SemiBold"/>
+        Title="Notion connection" Width="468" Style="{StaticResource DialogWindow}" WindowStartupLocation="CenterOwner">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer.Resources>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBar}"/>
+        </ScrollViewer.Resources>
+        <StackPanel Margin="23,19,23,18">
+            <TextBlock Text="Connect to Notion" FontSize="23" FontWeight="SemiBold"/>
             <TextBlock Margin="0,7,0,3" TextWrapping="Wrap" Foreground="{StaticResource Muted}"
                        Text="Add an internal connection with Read content and Update content to the source database in Notion."/>
             <StackPanel x:Name="Inputs">
-                <Label Content="_Database link" Target="{Binding ElementName=Database}"/>
-                <TextBox x:Name="Database" TextChanged="CredentialsChanged" MaxLength="2048"/>
-                <Label Content="Integration _token" Target="{Binding ElementName=Token}"/>
-                <PasswordBox x:Name="Token" PasswordChanged="CredentialsChanged" MaxLength="1024"/>
-                <Button x:Name="LoadSource" Click="LoadSourceClicked" Content="Load database"
-                        Margin="0,12,0,0" Padding="12,5" HorizontalAlignment="Left"/>
+                <Label Style="{StaticResource FieldLabel}" Content="_Database link" Target="{Binding ElementName=Database}"/>
+                <TextBox Style="{StaticResource TextField}" x:Name="Database" TextChanged="CredentialsChanged" MaxLength="2048"/>
+                <Label Style="{StaticResource FieldLabel}" Content="Integration _token" Target="{Binding ElementName=Token}"/>
+                <PasswordBox Style="{StaticResource SecretField}" x:Name="Token" PasswordChanged="CredentialsChanged" MaxLength="1024"/>
+                <Button x:Name="LoadSource" Style="{StaticResource DialogButton}" Click="LoadSourceClicked" Content="Load database"
+                        Margin="0,12,0,0" Padding="12,0" HorizontalAlignment="Left"/>
             </StackPanel>
             <StackPanel x:Name="Mapping" Visibility="Collapsed">
-                <Label Content="Data _source" Target="{Binding ElementName=Source}"/>
-                <ComboBox x:Name="Source" DisplayMemberPath="Name" SelectionChanged="SourceChanged"/>
-                <Label Content="Due date _column" Target="{Binding ElementName=Due}"/>
-                <ComboBox x:Name="Due" DisplayMemberPath="Name"/>
-                <Label Content="_Completion column" Target="{Binding ElementName=Completion}"/>
-                <ComboBox x:Name="Completion" DisplayMemberPath="Name" SelectionChanged="CompletionChanged"/>
+                <Label Style="{StaticResource FieldLabel}" Content="Data _source" Target="{Binding ElementName=Source}"/>
+                <ComboBox Style="{StaticResource ChoiceField}" x:Name="Source" DisplayMemberPath="Name" SelectionChanged="SourceChanged"/>
+                <Label Style="{StaticResource FieldLabel}" Content="Due date _column" Target="{Binding ElementName=Due}"/>
+                <ComboBox Style="{StaticResource ChoiceField}" x:Name="Due" DisplayMemberPath="Name"/>
+                <Label Style="{StaticResource FieldLabel}" Content="_Completion column" Target="{Binding ElementName=Completion}"/>
+                <ComboBox Style="{StaticResource ChoiceField}" x:Name="Completion" DisplayMemberPath="Name" SelectionChanged="CompletionChanged"/>
                 <StackPanel x:Name="Statuses" Visibility="Collapsed">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -47,25 +33,35 @@
                             <ColumnDefinition/>
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <Label Content="Checked _status" Target="{Binding ElementName=Done}"/>
-                            <ComboBox x:Name="Done" DisplayMemberPath="Name"/>
+                            <Label Style="{StaticResource FieldLabel}" Content="Checked _status" Target="{Binding ElementName=Done}"/>
+                            <ComboBox Style="{StaticResource ChoiceField}" x:Name="Done" DisplayMemberPath="Name"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <Label Content="_Reopen status" Target="{Binding ElementName=Reopen}"/>
-                            <ComboBox x:Name="Reopen" DisplayMemberPath="Name"/>
+                            <Label Style="{StaticResource FieldLabel}" Content="_Reopen status" Target="{Binding ElementName=Reopen}"/>
+                            <ComboBox Style="{StaticResource ChoiceField}" x:Name="Reopen" DisplayMemberPath="Name"/>
                         </StackPanel>
                     </Grid>
                 </StackPanel>
             </StackPanel>
             <TextBlock x:Name="Message" Margin="0,12,0,0" Foreground="{StaticResource Muted}"
-                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
             <Grid Margin="0,14,0,0">
-                <Button x:Name="Disconnect" Content="Disconnect" Click="DisconnectClicked" Visibility="Collapsed"
-                        HorizontalAlignment="Left" Padding="10,5"/>
+                <Button x:Name="Disconnect" Style="{StaticResource DialogButton}" Content="Disconnect" Click="DisconnectClicked" Visibility="Collapsed"
+                        HorizontalAlignment="Left" Padding="10,0"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Cancel" IsCancel="True" Padding="10,5" Margin="0,0,8,0"/>
-                    <Button x:Name="Save" Content="Connect" IsEnabled="False" IsDefault="True" Click="SaveClicked"
-                            Padding="12,5"/>
+                    <Button Content="Cancel" Style="{StaticResource DialogButton}" IsCancel="True" Padding="10,0" Margin="0,0,8,0"/>
+                    <Button x:Name="Save" Style="{StaticResource PrimaryButton}" Content="Connect" IsEnabled="False" IsDefault="True" Click="SaveClicked"
+                            Padding="12,0"/>
                 </StackPanel>
             </Grid>
         </StackPanel>

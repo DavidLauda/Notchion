@@ -24,15 +24,15 @@ public sealed class ProgressRing : FrameworkElement
     protected override void OnRender(DrawingContext drawing)
     {
         var fraction = (double)GetValue(FractionProperty);
-        var mint = (Brush)FindResource("Mint");
-        var pen = new Pen(mint, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        var accent = (Brush)FindResource("Accent");
+        var pen = new Pen(accent, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         var center = new Point(12, 12);
         drawing.PushTransform(new ScaleTransform(ActualWidth / 24, ActualHeight / 24));
-        drawing.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromRgb(61, 77, 77)), 2), center, 10, 10);
+        drawing.DrawEllipse(null, new Pen((Brush)FindResource("Muted"), 1.4), center, 10, 10);
         if (fraction >= 1)
         {
-            drawing.DrawEllipse(mint, null, center, 11, 11);
-            pen.Brush = new SolidColorBrush(Color.FromRgb(17, 42, 35));
+            drawing.DrawEllipse(accent, null, center, 11, 11);
+            pen.Brush = (Brush)FindResource("Surface");
         }
         else if (fraction > 0)
         {

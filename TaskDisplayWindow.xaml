@@ -1,28 +1,32 @@
 <Window x:Class="Notchion.TaskDisplayWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Notchion · Settings" Width="420" SizeToContent="Height"
-        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        Background="#15191B" Foreground="#F4F7F7" FontFamily="Segoe UI" FontSize="14">
-    <StackPanel Margin="22">
-        <TextBlock Text="Task display" FontSize="24" FontWeight="SemiBold"/>
+        Title="Settings" Width="426" Style="{StaticResource DialogWindow}"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="23,19,23,18">
+        <TextBlock Text="Task display" FontSize="23" FontWeight="SemiBold"/>
         <Label Content="_Due date range" Target="{Binding ElementName=DateRange}"
-               Foreground="#F4F7F7" Padding="0,16,0,6"/>
+               Style="{StaticResource FieldLabel}" Margin="0,4,0,0"/>
         <ComboBox x:Name="DateRange" DisplayMemberPath="Label" SelectedValuePath="Range"
-                  Padding="8,5"/>
-        <CheckBox x:Name="Overdue" Content="Include open _overdue tasks" Margin="0,15,0,0"
-                  Foreground="#F4F7F7" VerticalContentAlignment="Center"/>
-        <CheckBox x:Name="Undated" Content="Include open tasks _without a due date" Margin="0,10,0,0"
-                  Foreground="#F4F7F7" VerticalContentAlignment="Center"/>
-        <Border BorderThickness="0,1,0,0" BorderBrush="#42484B" Margin="0,20,0,0" Padding="0,14,0,0">
-            <Grid>
-                <Button Content="Connection settings…" Click="ConnectionClicked" Padding="8,5"
-                        HorizontalAlignment="Left"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Cancel" IsCancel="True" Padding="10,5" Margin="0,0,8,0"/>
-                    <Button Content="Apply" IsDefault="True" Click="ApplyClicked" Padding="12,5"/>
+                  Style="{StaticResource ChoiceField}"/>
+        <Border Margin="0,15,0,0" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                CornerRadius="7" Background="{StaticResource Field}" Padding="4">
+            <StackPanel>
+                <CheckBox x:Name="Overdue" Style="{StaticResource CheckMark}" Padding="8,9"
+                          Content="Include open _overdue tasks"/>
+                <CheckBox x:Name="Undated" Style="{StaticResource CheckMark}" Padding="8,9"
+                          Content="Include open tasks _without a due date"/>
+            </StackPanel>
+        </Border>
+        <Border BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}" Margin="0,18,0,0" Padding="0,14,0,0">
+            <DockPanel LastChildFill="False">
+                <Button Content="Connection settings…" Click="ConnectionClicked" Style="{StaticResource Action}"
+                        Padding="6,0"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Cancel" IsCancel="True" Style="{StaticResource DialogButton}" Margin="0,0,7,0"/>
+                    <Button Content="Apply" IsDefault="True" Click="ApplyClicked" Style="{StaticResource PrimaryButton}"/>
                 </StackPanel>
-            </Grid>
+            </DockPanel>
         </Border>
     </StackPanel>
 </Window>
