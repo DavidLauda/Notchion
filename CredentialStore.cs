@@ -13,9 +13,13 @@ internal static class CredentialStore
     private const int NotFound = 1168;
     private const int MaxCredentialBytes = 2560;
 
-    public static NotionSettings? Load()
+    public static NotionSettings? Load() => Load<NotionSettings>(Target);
+    public static void Save(NotionSettings settings) => Save(Target, settings);
+    public static void Clear() => Clear(Target);
+
+    public static T? Load<T>(string target) where T : class
     {
-        if (!CredRead(Target, Generic, 0, out IntPtr pointer))
+        if (!CredRead(target, Generic, 0, out IntPtr pointer))
         {
             int error = Marshal.GetLastWin32Error();
             if (error == NotFound)
@@ -30,7 +34,7 @@ internal static class CredentialStore
             try
             {
                 Marshal.Copy(credential.Blob, bytes, 0, bytes.Length);
-                return JsonSerializer.Deserialize<NotionSettings>(bytes);
+                return JsonSerializer.Deserialize<T>(bytes);
             }
             finally
             {
@@ -43,7 +47,7 @@ internal static class CredentialStore
         }
     }
 
-    public static void Save(NotionSettings settings)
+    public static void Save<T>(string target, T settings) where T : class
     {
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(settings);
         try
@@ -56,7 +60,7 @@ internal static class CredentialStore
                 var credential = new Credential
                 {
                     Type = Generic,
-                    TargetName = Target,
+                    TargetName = target,
                     Size = (uint)bytes.Length,
                     Blob = pin.AddrOfPinnedObject(),
                     Persist = PersistLocally
@@ -75,9 +79,9 @@ internal static class CredentialStore
         }
     }
 
-    public static void Clear()
+    public static void Clear(string target)
     {
-        if (!CredDelete(Target, Generic, 0))
+        if (!CredDelete(target, Generic, 0))
         {
             int error = Marshal.GetLastWin32Error();
             if (error != NotFound)

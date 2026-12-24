@@ -43,6 +43,7 @@ public partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
+            Agenda.Stop();
             CloseStatusMenu();
             desktop.Stop();
             hover.Stop();
@@ -68,8 +69,27 @@ public partial class MainWindow : Window
         UpdatePanelHeight();
     }
 
+    private void SwitchView(object sender, RoutedEventArgs e)
+    {
+        CloseStatusMenu();
+        bool calendar = CalendarToggle.IsChecked == true;
+        TaskHeading.Visibility = TaskFooter.Visibility = calendar ? Visibility.Collapsed : Visibility.Visible;
+        CalendarHeading.Visibility = Agenda.Visibility = calendar ? Visibility.Visible : Visibility.Collapsed;
+        UpdatePanelHeight();
+    }
+
     private void UpdatePanelHeight()
     {
+        if (CalendarToggle.IsChecked == true)
+        {
+            TaskBody.Visibility = Visibility.Collapsed;
+            if (Details.Height != Height - 2)
+            {
+                Details.Height = Height - 2;
+                if (expanded) AnimateSize(HeightProperty, Height);
+            }
+            return;
+        }
         bool showFeedback = Feedback.Visibility == Visibility.Visible;
         TaskScroll.Visibility = tasks.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         bool showBody = tasks.Length > 0 || showFeedback;

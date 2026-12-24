@@ -238,11 +238,9 @@ public partial class MainWindow
         }
     }
 
-    private async void NewTaskClicked(object sender, RoutedEventArgs e)
+    internal void ShowPanelDialog(Window dialog)
     {
-        if (configuring || notionBusy || notion is not { } settings)
-            return;
-        var dialog = new NewTaskWindow(settings, statusOptions) { Owner = this };
+        dialog.Owner = this;
         configuring = true;
         try
         {
@@ -254,6 +252,14 @@ public partial class MainWindow
             if (!Shell.IsMouseOver && Pin.IsChecked != true)
                 dismiss.Start();
         }
+    }
+
+    private async void NewTaskClicked(object sender, RoutedEventArgs e)
+    {
+        if (configuring || notionBusy || notion is not { } settings)
+            return;
+        var dialog = new NewTaskWindow(settings, statusOptions);
+        ShowPanelDialog(dialog);
         if (dialog.CreatedPageId is { } pageId)
             await RefreshNotionAsync(pageId);
     }
@@ -262,18 +268,8 @@ public partial class MainWindow
     {
         if (configuring || notionBusy)
             return;
-        var dialog = new TaskDisplayWindow(notion?.EffectiveDateFilter, boardFont) { Owner = this };
-        configuring = true;
-        try
-        {
-            dialog.ShowDialog();
-        }
-        finally
-        {
-            configuring = false;
-            if (!Shell.IsMouseOver && Pin.IsChecked != true)
-                dismiss.Start();
-        }
+        var dialog = new TaskDisplayWindow(notion?.EffectiveDateFilter, boardFont);
+        ShowPanelDialog(dialog);
 
         if (dialog.ManageConnection)
         {

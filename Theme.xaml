@@ -535,7 +535,7 @@
                 <ControlTemplate TargetType="DatePicker">
                     <Grid>
                         <DatePickerTextBox x:Name="PART_TextBox" Visibility="Collapsed" Focusable="False"/>
-                        <Button x:Name="PART_Button" AutomationProperties.Name="Choose due date" Content=""
+                        <Button x:Name="PART_Button" AutomationProperties.Name="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}" Content=""
                                 Style="{StaticResource DialogButton}" Height="36" HorizontalAlignment="Stretch"/>
                         <DockPanel Margin="11,0" VerticalAlignment="Center" IsHitTestVisible="False">
                             <Path Stroke="{StaticResource Muted}" StrokeThickness="1.4" StrokeLineJoin="Round"
@@ -603,10 +603,19 @@
                                 </ControlTemplate>
                             </ToggleButton.Template>
                         </ToggleButton>
-                        <ContentPresenter VerticalAlignment="Center" Margin="10,0,28,0" IsHitTestVisible="False"
+                        <ContentPresenter x:Name="Choice" VerticalAlignment="Center" Margin="10,0,28,0" IsHitTestVisible="False"
                                           Content="{TemplateBinding SelectionBoxItem}"
                                           ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                           ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
+                        <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" VerticalAlignment="Center"
+                                 Margin="9,0,29,0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}"
+                                 Background="Transparent" BorderThickness="0" Padding="0">
+                            <TextBox.Template>
+                                <ControlTemplate TargetType="TextBox">
+                                    <ScrollViewer x:Name="PART_ContentHost"/>
+                                </ControlTemplate>
+                            </TextBox.Template>
+                        </TextBox>
                         <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False"
                                IsOpen="{TemplateBinding IsDropDownOpen}">
                             <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
@@ -623,6 +632,10 @@
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsEditable" Value="True">
+                            <Setter TargetName="Choice" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value=".55"/>
                         </Trigger>

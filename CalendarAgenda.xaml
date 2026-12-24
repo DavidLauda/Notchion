@@ -1,0 +1,129 @@
+<UserControl x:Class="Notchion.CalendarAgenda"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="{DynamicResource BoardFont}" Foreground="{StaticResource Ink}">
+    <UserControl.Resources>
+        <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBar}"/>
+        <Style x:Key="WeekDay" TargetType="Button" BasedOn="{StaticResource Action}">
+            <Setter Property="Height" Value="57"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Today}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Selected}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource Selection}"/>
+                    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition/>
+                <RowDefinition Height="45"/>
+            </Grid.RowDefinitions>
+            <StackPanel x:Name="Welcome" VerticalAlignment="Center" Margin="28,0">
+                <TextBlock Text="Notion Calendar" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="Intro" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}"
+                           FontSize="13" Margin="0,9,0,17" LineHeight="19" AutomationProperties.LiveSetting="Polite"/>
+                <Button x:Name="SignIn" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center"
+                        Click="Connect" Content="Connect calendar"/>
+            </StackPanel>
+            <DockPanel x:Name="Schedule" Margin="10,5,10,4" Visibility="Collapsed">
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Click="NextWeek"
+                            ToolTip="Next week" AutomationProperties.Name="Next week">
+                        <Path Style="{StaticResource Icon}" Data="M 1,1 L 6,6 1,11"/>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Click="PreviousWeek"
+                            ToolTip="Previous week" AutomationProperties.Name="Previous week">
+                        <Path Style="{StaticResource Icon}" Data="M 6,1 L 1,6 6,11"/>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Click="Today" Content="Today" Padding="8,0"/>
+                    <TextBlock x:Name="Month" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Margin="7,0,0,0"/>
+                </DockPanel>
+                <ItemsControl x:Name="Days" DockPanel.Dock="Top" Margin="0,4,0,8">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1" Columns="7"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource WeekDay}" Click="ChooseDay" AutomationProperties.Name="{Binding Label}"
+                                    ToolTip="{Binding Label}" Tag="{Binding Date}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Date, StringFormat={}{0:ddd}}" FontSize="11" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Date, StringFormat={}{0:%d}}" FontSize="15" Margin="0,2" HorizontalAlignment="Center"/>
+                                    <Ellipse Width="4" Height="4" Fill="{StaticResource AccentText}" Visibility="{Binding Dot}"/>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="Message" DockPanel.Dock="Top" Margin="8,3,8,6" FontSize="12" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" Foreground="{StaticResource Muted}"/>
+                <ScrollViewer x:Name="EventScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="Events">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource Field}" Padding="10,8" CornerRadius="8" Margin="0,0,0,5">
+                                    <DockPanel>
+                                        <Border Width="3" CornerRadius="1.5" Background="{Binding Source.Color}" Margin="0,0,10,0"/>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontSize="14" TextWrapping="Wrap"/>
+                                            <DockPanel Margin="0,3,0,0">
+                                                <TextBlock Text="{Binding Time}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,10,0"/>
+                                                <TextBlock Text="{Binding Source.Label}" Foreground="{Binding Source.Color}" FontSize="11"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Source.Label}"/>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+            <DockPanel x:Name="SourcesPanel" Margin="11,5,11,4" Visibility="Collapsed">
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Content="Show all" Click="ShowAll" Style="{StaticResource Action}" Padding="8,0"/>
+                    <TextBlock Text="Visible calendars" Margin="6,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"/>
+                </DockPanel>
+                <TextBlock x:Name="SourceError" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="{StaticResource Notice}"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="Sources"/>
+                </ScrollViewer>
+            </DockPanel>
+            <Border Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="10,0">
+                <DockPanel LastChildFill="False">
+                    <Button x:Name="Filters" Click="ToggleFilters" Style="{StaticResource Action}"
+                            ToolTip="Visible calendars" AutomationProperties.Name="Visible calendars">
+                        <Grid>
+                            <Path x:Name="FilterIcon" Style="{StaticResource Icon}"
+                                  Data="M 1,3 H 15 M 1,8 H 15 M 1,13 H 15 M 5,1 V 5 M 11,6 V 10 M 6,11 V 15"/>
+                            <Path x:Name="BackIcon" Style="{StaticResource Icon}" Visibility="Collapsed"
+                                  Data="M 7,2 L 1,8 7,14 M 1,8 H 15"/>
+                        </Grid>
+                    </Button>
+                    <Button x:Name="NewEvent" Click="NewEventClicked" Style="{StaticResource Action}"
+                            Foreground="{StaticResource AccentText}" ToolTip="New event" AutomationProperties.Name="New event"
+                            ToolTipService.ShowOnDisabled="True">
+                        <Path Style="{StaticResource Icon}" Data="M 1,7 H 13 M 7,1 V 13"/>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Click="OpenCalendar" Style="{StaticResource Action}"
+                            AutomationProperties.Name="Open Notion Calendar" ToolTip="Open Notion Calendar">
+                        <Path Style="{StaticResource Icon}" Data="M 4,12 L 14,2 M 6,2 H 14 V 10 M 2,5 V 15 H 12"/>
+                    </Button>
+                    <Button x:Name="Reload" DockPanel.Dock="Right" Click="Refresh" Style="{StaticResource Action}"
+                            AutomationProperties.Name="Refresh calendar" ToolTip="Refresh calendar">
+                        <Path Style="{StaticResource Icon}" Data="M 1,1 V 5 H 5 M 1,5 A 6,6 0 1 1 1,10"/>
+                    </Button>
+                    <Button x:Name="Forget" DockPanel.Dock="Right" Click="Disconnect" Style="{StaticResource Action}"
+                            Content="Disconnect" Padding="7,0" ToolTip="Forget calendar access on this PC"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

@@ -32,8 +32,9 @@
                         <ColumnDefinition/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center">
+                    <StackPanel x:Name="TaskHeading" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="TitleLabel" Text="Today" FontSize="21" FontWeight="SemiBold"/>
                             <TextBlock x:Name="DateLabel" Margin="10,0,0,3" FontSize="12"
@@ -46,7 +47,28 @@
                                        Foreground="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
                         </StackPanel>
                     </StackPanel>
-                    <ToggleButton x:Name="Pin" Grid.Column="1" AutomationProperties.Name="Keep open" Click="PinClicked">
+                    <StackPanel x:Name="CalendarHeading" VerticalAlignment="Center" Visibility="Collapsed">
+                        <TextBlock Text="Calendar" FontSize="21" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Caption, ElementName=Agenda}" FontSize="12" Margin="0,4,0,0"
+                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"/>
+                    </StackPanel>
+                    <ToggleButton x:Name="CalendarToggle" Grid.Column="1" Click="SwitchView"
+                                  AutomationProperties.Name="Calendar view">
+                        <ToggleButton.Style>
+                            <Style TargetType="ToggleButton" BasedOn="{StaticResource Action}">
+                                <Setter Property="ToolTip" Value="Show calendar"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter Property="ToolTip" Value="Back to tasks"/>
+                                        <Setter Property="Background" Value="{StaticResource Selection}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ToggleButton.Style>
+                        <Path Style="{StaticResource Icon}" Data="M 1,3 H 15 V 16 H 1 Z M 1,7 H 15 M 5,1 V 5 M 11,1 V 5 M 5,11 H 6 M 10,11 H 11"/>
+                    </ToggleButton>
+                    <ToggleButton x:Name="Pin" Grid.Column="2" AutomationProperties.Name="Keep open" Click="PinClicked">
                         <ToggleButton.Style>
                             <Style TargetType="ToggleButton" BasedOn="{StaticResource Action}">
                                 <Setter Property="ToolTip" Value="Keep open"/>
@@ -61,7 +83,7 @@
                         </ToggleButton.Style>
                         <Path Style="{StaticResource Icon}" Data="M 8,1 L 15,8 M 9,2 L 5,6 2,6 10,14 10,11 14,7 M 6,10 L 1,15"/>
                     </ToggleButton>
-                    <Button x:Name="Fold" Grid.Column="2" Style="{StaticResource Action}"
+                    <Button x:Name="Fold" Grid.Column="3" Style="{StaticResource Action}"
                             ToolTip="Collapse (Esc)" AutomationProperties.Name="Collapse" Click="CollapsePanel">
                         <Path Style="{StaticResource Icon}" Data="M 1,6 L 6,1 11,6"/>
                     </Button>
@@ -129,7 +151,8 @@
                         </ScrollViewer>
                     </DockPanel>
                 </Border>
-                <Border Grid.Row="2" Padding="11,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}">
+                <local:CalendarAgenda x:Name="Agenda" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed"/>
+                <Border x:Name="TaskFooter" Grid.Row="2" Padding="11,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}">
                     <DockPanel LastChildFill="False">
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="Connect" Style="{StaticResource Action}" Click="ConnectClicked"
