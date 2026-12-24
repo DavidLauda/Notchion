@@ -9,8 +9,13 @@
             <Label Content="Task _name" Target="{Binding ElementName=TaskName}" Style="{StaticResource FieldLabel}"/>
             <TextBox x:Name="TaskName" Style="{StaticResource TextField}" MaxLength="2000"/>
             <Label Content="_Due date (optional)" Target="{Binding ElementName=Due}" Style="{StaticResource FieldLabel}"/>
-            <TextBox x:Name="Due" Style="{StaticResource TextField}" MaxLength="10"/>
-            <TextBlock Text="YYYY-MM-DD" Margin="1,4,0,0" FontSize="11" Foreground="{StaticResource Muted}"/>
+            <DatePicker x:Name="Due" Style="{StaticResource DueDatePicker}" AutomationProperties.Name="Due date"
+                        IsTabStop="False"/>
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Content="Today" Style="{StaticResource Action}" Padding="8,0" Click="TodayClicked"/>
+                <Button Content="Tomorrow" Style="{StaticResource Action}" Padding="8,0" Click="TomorrowClicked"/>
+                <Button Content="No date" Style="{StaticResource Action}" Padding="8,0" Click="ClearDateClicked"/>
+            </StackPanel>
             <StackPanel x:Name="StatusFields" Visibility="Collapsed">
                 <Label Content="_Status" Target="{Binding ElementName=Status}" Style="{StaticResource FieldLabel}"/>
                 <ComboBox x:Name="Status" Style="{StaticResource ChoiceField}"

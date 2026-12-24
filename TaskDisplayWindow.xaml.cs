@@ -7,11 +7,22 @@ public partial class TaskDisplayWindow : Window
     private sealed record RangeOption(DueDateRange Range, string Label);
 
     internal NotionDateFilter? SelectedFilter { get; private set; }
+    internal BoardFont SelectedFont { get; private set; }
     internal bool ManageConnection { get; private set; }
 
-    internal TaskDisplayWindow(NotionDateFilter filter)
+    internal TaskDisplayWindow(NotionDateFilter? filter, BoardFont font)
     {
         InitializeComponent();
+        SelectedFont = font;
+        FontList.ItemsSource = BoardFont.Choices;
+        FontList.SelectedItem = font;
+        if (filter is null)
+        {
+            FilterFields.Visibility = Visibility.Collapsed;
+            Connection.Content = "Connect to Notion…";
+            Loaded += (_, _) => FontList.Focus();
+            return;
+        }
         DateRange.ItemsSource = new[]
         {
             new RangeOption(DueDateRange.Today, "Today"),
@@ -30,9 +41,10 @@ public partial class TaskDisplayWindow : Window
 
     private void ApplyClicked(object sender, RoutedEventArgs e)
     {
-        if (DateRange.SelectedValue is not DueDateRange range)
-            return;
-        SelectedFilter = new NotionDateFilter(range, Overdue.IsChecked == true, Undated.IsChecked == true);
+        if (FontList.SelectedItem is BoardFont font)
+            SelectedFont = font;
+        if (DateRange.SelectedValue is DueDateRange range)
+            SelectedFilter = new NotionDateFilter(range, Overdue.IsChecked == true, Undated.IsChecked == true);
         DialogResult = true;
     }
 

@@ -14,9 +14,11 @@ public partial class MainWindow : Window
     private bool expanded;
     private DateTime displayedDate;
     private Rect lastWorkArea;
+    private BoardFont boardFont = BoardFont.Load();
 
     public MainWindow()
     {
+        Application.Current.Resources["BoardFont"] = boardFont.Family;
         InitializeComponent();
         PositionPanel();
         LoadSamples();

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -261,13 +262,7 @@ public partial class MainWindow
     {
         if (configuring || notionBusy)
             return;
-        if (notion is not { } settings)
-        {
-            OpenConnection();
-            return;
-        }
-
-        var dialog = new TaskDisplayWindow(settings.EffectiveDateFilter) { Owner = this };
+        var dialog = new TaskDisplayWindow(notion?.EffectiveDateFilter, boardFont) { Owner = this };
         configuring = true;
         try
         {
@@ -285,7 +280,25 @@ public partial class MainWindow
             OpenConnection();
             return;
         }
-        if (dialog.SelectedFilter is not { } filter || filter == settings.EffectiveDateFilter)
+        if (dialog.DialogResult != true)
+            return;
+        if (dialog.SelectedFont != boardFont)
+        {
+            try
+            {
+                dialog.SelectedFont.Save();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                SetFeedback("Windows couldn’t save the font. Your settings are unchanged.");
+                return;
+            }
+            boardFont = dialog.SelectedFont;
+            Application.Current.Resources["BoardFont"] = boardFont.Family;
+            UpdatePanelHeight();
+        }
+        if (notion is not { } settings || dialog.SelectedFilter is not { } filter ||
+            filter == settings.EffectiveDateFilter)
             return;
 
         var updated = settings with { DateFilter = filter };
@@ -341,7 +354,7 @@ public partial class MainWindow
     {
         notion = settings;
         statusOptions = [];
-        Connect.ToolTip = notion is null ? "Connect to Notion" : "Task display and Notion settings";
+        Connect.ToolTip = "Task display and Notion settings";
         System.Windows.Automation.AutomationProperties.SetName(Connect, (string)Connect.ToolTip);
         Reset.Visibility = notion is null ? Visibility.Visible : Visibility.Collapsed;
         Refresh.Visibility = notion is null ? Visibility.Collapsed : Visibility.Visible;

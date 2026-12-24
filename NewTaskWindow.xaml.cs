@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Windows;
 
@@ -14,7 +13,7 @@ public partial class NewTaskWindow : Window
     {
         this.settings = settings;
         InitializeComponent();
-        Due.Text = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        Due.SelectedDate = DateTime.Today;
         if (options.Length > 0)
         {
             StatusFields.Visibility = Visibility.Visible;
@@ -27,6 +26,10 @@ public partial class NewTaskWindow : Window
         Closing += (_, e) => e.Cancel = saving;
     }
 
+    private void TodayClicked(object sender, RoutedEventArgs e) => Due.SelectedDate = DateTime.Today;
+    private void TomorrowClicked(object sender, RoutedEventArgs e) => Due.SelectedDate = DateTime.Today.AddDays(1);
+    private void ClearDateClicked(object sender, RoutedEventArgs e) => Due.SelectedDate = null;
+
     private async void AddClicked(object sender, RoutedEventArgs e)
     {
         if (saving)
@@ -38,19 +41,7 @@ public partial class NewTaskWindow : Window
             TaskName.Focus();
             return;
         }
-        DateOnly? dueDate = null;
-        string date = Due.Text.Trim();
-        if (date.Length > 0)
-        {
-            if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture,
-                    DateTimeStyles.None, out var parsed))
-            {
-                ShowMessage("Enter the due date as YYYY-MM-DD, or leave it blank.");
-                Due.Focus();
-                return;
-            }
-            dueDate = parsed;
-        }
+        DateOnly? dueDate = Due.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
 
         saving = true;
         Fields.IsEnabled = Cancel.IsEnabled = AddTask.IsEnabled = false;

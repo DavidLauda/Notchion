@@ -5,7 +5,7 @@
         Title="Notchion" ShowActivated="False" ResizeMode="NoResize"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False"
-        FontFamily="{StaticResource BoardFont}" Foreground="{StaticResource Ink}"
+        FontFamily="{DynamicResource BoardFont}" Foreground="{StaticResource Ink}"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
         PreviewKeyDown="OnKeyDown" KeyboardNavigation.TabNavigation="Cycle">
     <Border x:Name="Shell" Width="162" Height="38" VerticalAlignment="Top" HorizontalAlignment="Center"

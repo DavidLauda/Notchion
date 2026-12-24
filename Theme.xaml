@@ -4,7 +4,6 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
                     xmlns:local="clr-namespace:Notchion">
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
-    <FontFamily x:Key="BoardFont">iA Writer Mono S, iA Writer Mono, Cascadia Mono, Consolas</FontFamily>
     <CornerRadius x:Key="CardRadius">10</CornerRadius>
     <SolidColorBrush x:Key="Surface" Color="#222221"/>
     <SolidColorBrush x:Key="Field" Color="#2B2B29"/>
@@ -75,7 +74,7 @@
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style x:Key="StatusPill" TargetType="Button" BasedOn="{StaticResource Action}">
-        <Setter Property="FontFamily" Value="{StaticResource BoardFont}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource BoardFont}"/>
         <Setter Property="Height" Value="Auto"/>
         <Setter Property="Margin" Value="0,3"/>
         <Setter Property="Padding" Value="10,0"/>
@@ -115,7 +114,7 @@
         <StackPanel Orientation="Horizontal">
             <Ellipse Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center"
                      Fill="{Binding DisplayColor, Converter={StaticResource StatusPalette}}"/>
-            <TextBlock Text="{Binding Name}" FontFamily="{StaticResource BoardFont}" FontSize="13"
+            <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource BoardFont}" FontSize="13"
                        Foreground="{Binding DisplayColor, Converter={StaticResource StatusPalette}}"/>
         </StackPanel>
     </DataTemplate>
@@ -269,7 +268,7 @@
         </Setter>
     </Style>
     <Style x:Key="TaskRow" TargetType="CheckBox" BasedOn="{StaticResource CheckMark}">
-        <Setter Property="FontFamily" Value="{StaticResource BoardFont}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource BoardFont}"/>
         <Setter Property="Height" Value="{StaticResource TaskRowHeight}"/>
         <Setter Property="Padding" Value="9,0"/>
         <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
@@ -405,6 +404,150 @@
                             <Setter TargetName="Border" Property="Opacity" Value=".55"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="CalendarCell" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Cell" CornerRadius="6" Margin="1" BorderThickness="1"
+                            BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Cell" Property="Background" Value="{StaticResource Hover}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Cell" Property="BorderBrush" Value="{StaticResource AccentText}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="DueCalendar" TargetType="Calendar">
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="CalendarDayButtonStyle">
+            <Setter.Value>
+                <Style TargetType="CalendarDayButton" BasedOn="{StaticResource CalendarCell}">
+                    <Style.Triggers>
+                        <Trigger Property="IsInactive" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                        </Trigger>
+                        <Trigger Property="IsToday" Value="True">
+                            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Foreground" Value="White"/>
+                            <Setter Property="Background" Value="#31679E"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="CalendarButtonStyle">
+            <Setter.Value>
+                <Style TargetType="CalendarButton" BasedOn="{StaticResource CalendarCell}">
+                    <Style.Triggers>
+                        <Trigger Property="HasSelectedDays" Value="True">
+                            <Setter Property="Background" Value="{StaticResource Selection}"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="CalendarItemStyle">
+            <Setter.Value>
+                <Style TargetType="CalendarItem">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="CalendarItem">
+                                <ControlTemplate.Resources>
+                                    <DataTemplate x:Key="{x:Static CalendarItem.DayTitleTemplateResourceKey}">
+                                        <TextBlock Text="{Binding}" FontSize="12" Foreground="{StaticResource Muted}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </DataTemplate>
+                                </ControlTemplate.Resources>
+                                <Border Background="{StaticResource Surface}" CornerRadius="10" Padding="9"
+                                        BorderThickness="1" BorderBrush="{StaticResource Line}">
+                                    <DockPanel Width="245">
+                                        <DockPanel DockPanel.Dock="Top">
+                                            <Button x:Name="PART_PreviousButton" Style="{StaticResource Action}"
+                                                    AutomationProperties.Name="Previous" Focusable="False">
+                                                <Path Style="{StaticResource Icon}" Data="M 6,1 L 1,6 6,11"/>
+                                            </Button>
+                                            <Button x:Name="PART_NextButton" DockPanel.Dock="Right" Style="{StaticResource Action}"
+                                                    AutomationProperties.Name="Next" Focusable="False">
+                                                <Path Style="{StaticResource Icon}" Data="M 1,1 L 6,6 1,11"/>
+                                            </Button>
+                                            <Button x:Name="PART_HeaderButton" Style="{StaticResource Action}"
+                                                    Foreground="{StaticResource Ink}" FontWeight="SemiBold" Focusable="False"/>
+                                        </DockPanel>
+                                        <Grid Height="217">
+                                            <Grid x:Name="PART_MonthView" Visibility="Collapsed">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
+                                                    <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                                                    <RowDefinition/><RowDefinition/><RowDefinition/>
+                                                </Grid.RowDefinitions>
+                                            </Grid>
+                                            <Grid x:Name="PART_YearView">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition/><RowDefinition/><RowDefinition/>
+                                                </Grid.RowDefinitions>
+                                            </Grid>
+                                        </Grid>
+                                    </DockPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding DisplayMode, RelativeSource={RelativeSource AncestorType=Calendar}}" Value="Month">
+                                        <Setter TargetName="PART_MonthView" Property="Visibility" Value="Visible"/>
+                                        <Setter TargetName="PART_YearView" Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="DueDatePicker" TargetType="DatePicker">
+        <Setter Property="CalendarStyle" Value="{StaticResource DueCalendar}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DatePicker">
+                    <Grid>
+                        <DatePickerTextBox x:Name="PART_TextBox" Visibility="Collapsed" Focusable="False"/>
+                        <Button x:Name="PART_Button" AutomationProperties.Name="Choose due date" Content=""
+                                Style="{StaticResource DialogButton}" Height="36" HorizontalAlignment="Stretch"/>
+                        <DockPanel Margin="11,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <Path Stroke="{StaticResource Muted}" StrokeThickness="1.4" StrokeLineJoin="Round"
+                                  Data="M 1,3 H 15 V 16 H 1 Z M 1,7 H 15 M 5,1 V 5 M 11,1 V 5"
+                                  VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Path DockPanel.Dock="Right" Stroke="{StaticResource Muted}" StrokeThickness="1.4"
+                                  Data="M 1,1 L 5,5 9,1" VerticalAlignment="Center"/>
+                            <TextBlock Foreground="{StaticResource Ink}"
+                                       Text="{Binding SelectedDate, RelativeSource={RelativeSource TemplatedParent}, StringFormat='{}{0:ddd, MMM d, yyyy}', TargetNullValue='No due date'}"/>
+                        </DockPanel>
+                        <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="3" AllowsTransparency="True" StaysOpen="False"/>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

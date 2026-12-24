@@ -5,22 +5,60 @@
         WindowStartupLocation="CenterOwner">
     <StackPanel Margin="23,19,23,18">
         <TextBlock Text="Task display" FontSize="23" FontWeight="SemiBold"/>
-        <Label Content="_Due date range" Target="{Binding ElementName=DateRange}"
-               Style="{StaticResource FieldLabel}" Margin="0,4,0,0"/>
-        <ComboBox x:Name="DateRange" DisplayMemberPath="Label" SelectedValuePath="Range"
-                  Style="{StaticResource ChoiceField}"/>
-        <Border Margin="0,15,0,0" BorderBrush="{StaticResource Line}" BorderThickness="1"
-                CornerRadius="7" Background="{StaticResource Field}" Padding="4">
-            <StackPanel>
-                <CheckBox x:Name="Overdue" Style="{StaticResource CheckMark}" Padding="8,9"
-                          Content="Include open _overdue tasks"/>
-                <CheckBox x:Name="Undated" Style="{StaticResource CheckMark}" Padding="8,9"
-                          Content="Include open tasks _without a due date"/>
-            </StackPanel>
-        </Border>
+        <Label Content="_Font style" Target="{Binding ElementName=FontList}" Style="{StaticResource FieldLabel}"/>
+        <ListBox x:Name="FontList" Background="Transparent" BorderThickness="0" Padding="0"
+                 AutomationProperties.Name="Font style" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardOutline}"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="Row" CornerRadius="6" Background="Transparent" Padding="10,0" Height="34">
+                                    <DockPanel VerticalAlignment="Center" TextElement.Foreground="{StaticResource Ink}">
+                                        <Path x:Name="Mark" DockPanel.Dock="Right" Data="M 1,6 L 5,10 13,1"
+                                              Stroke="{StaticResource AccentText}" StrokeThickness="1.8"
+                                              VerticalAlignment="Center" Visibility="Hidden"/>
+                                        <TextBlock Text="Ag" FontFamily="{Binding Family}" FontSize="16" Width="33"
+                                                   VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Row" Property="Background" Value="{StaticResource Field}"/>
+                                        <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                                    </Trigger>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Row" Property="Background" Value="{StaticResource Hover}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ListBox.ItemContainerStyle>
+        </ListBox>
+        <StackPanel x:Name="FilterFields">
+            <Label Content="_Due date range" Target="{Binding ElementName=DateRange}"
+                   Style="{StaticResource FieldLabel}" Margin="0,4,0,0"/>
+            <ComboBox x:Name="DateRange" DisplayMemberPath="Label" SelectedValuePath="Range"
+                      Style="{StaticResource ChoiceField}"/>
+            <Border Margin="0,15,0,0" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                    CornerRadius="7" Background="{StaticResource Field}" Padding="4">
+                <StackPanel>
+                    <CheckBox x:Name="Overdue" Style="{StaticResource CheckMark}" Padding="8,9"
+                              Content="Include open _overdue tasks"/>
+                    <CheckBox x:Name="Undated" Style="{StaticResource CheckMark}" Padding="8,9"
+                              Content="Include open tasks _without a due date"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
         <Border BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}" Margin="0,18,0,0" Padding="0,14,0,0">
             <DockPanel LastChildFill="False">
-                <Button Content="Connection settings…" Click="ConnectionClicked" Style="{StaticResource Action}"
+                <Button x:Name="Connection" Content="Connection settings…" Click="ConnectionClicked" Style="{StaticResource Action}"
                         Padding="6,0"/>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Content="Cancel" IsCancel="True" Style="{StaticResource DialogButton}" Margin="0,0,7,0"/>
