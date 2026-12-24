@@ -7,17 +7,10 @@ namespace Notchion;
 
 public partial class MainWindow : Window
 {
-    private sealed class SampleTask(string title, string time, bool done = false)
-    {
-        public string Title { get; } = title;
-        public string Time { get; } = time;
-        public bool Done { get; set; } = done;
-    }
-
     private readonly DispatcherTimer hover = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly DispatcherTimer dismiss = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private readonly DispatcherTimer desktop = new() { Interval = TimeSpan.FromSeconds(1) };
-    private SampleTask[] tasks = [];
+    private NotchTask[] tasks = [];
     private bool expanded;
     private DateTime displayedDate;
     private Rect lastWorkArea;
@@ -36,16 +29,19 @@ public partial class MainWindow : Window
         dismiss.Tick += (_, _) =>
         {
             dismiss.Stop();
-            if (!Shell.IsMouseOver && Pin.IsChecked != true)
+            if (!Shell.IsMouseOver && Pin.IsChecked != true && !configuring)
                 SetExpanded(false);
         };
         desktop.Tick += (_, _) => RefreshDesktop();
-        Loaded += (_, _) => desktop.Start();
+        Loaded += OnLoaded;
         Closed += (_, _) =>
         {
             desktop.Stop();
             hover.Stop();
             dismiss.Stop();
+            notionRefresh.Stop();
+            lifetime.Cancel();
+            lifetime.Dispose();
         };
     }
 
@@ -71,8 +67,16 @@ public partial class MainWindow : Window
     {
         if (SystemParameters.WorkArea != lastWorkArea)
             PositionPanel();
-        if (displayedDate != DateTime.Today)
-            LoadSamples();
+        if (displayedDate != DateTime.Today && !notionBusy && !configuring)
+        {
+            if (notion is null)
+                LoadSamples();
+            else if (lastRefreshDate != DateTime.Today)
+                _ = RefreshNotionAsync();
+        }
+
+        if (configuring)
+            return;
 
         if (FullscreenDetector.CoversPrimaryDisplay())
         {
@@ -90,28 +94,26 @@ public partial class MainWindow : Window
 
     private void LoadSamples()
     {
-        displayedDate = DateTime.Today;
-        DateLabel.Text = displayedDate.ToString("ddd, MMM d");
-        tasks =
+        SetTasks(DateTime.Today,
         [
             new("Review the landing page", "10:30 AM"),
             new("Send mockups to Maya", "2:00 PM"),
             new("Pick up groceries", "6:15 PM"),
             new("Water the plants", "8:00 AM", true),
             new("Plan the week", "9:00 AM", true)
-        ];
-        TaskList.ItemsSource = tasks;
-        UpdateProgress();
+        ]);
     }
 
     private void UpdateProgress()
     {
         int completed = tasks.Count(task => task.Done);
         int remaining = tasks.Length - completed;
-        Summary.Text = remaining == 0 ? "All done!" : $"{remaining} left today";
-        ProgressLabel.Text = remaining == 0 ? "All done for today" : $"{completed} of {tasks.Length} complete";
+        Summary.Text = tasks.Length == 0 ? (notionBusy ? "Syncing…" : "No tasks") :
+            remaining == 0 ? "All done!" : $"{remaining} left today";
+        ProgressLabel.Text = tasks.Length == 0 ? (notionBusy ? "Loading today’s tasks" : "No tasks due today") :
+            remaining == 0 ? "All done for today" : $"{completed} of {tasks.Length} complete";
         System.Windows.Automation.AutomationProperties.SetName(Compact, $"Open tasks, {Summary.Text}");
-        double fraction = (double)completed / tasks.Length;
+        double fraction = tasks.Length == 0 ? 0 : (double)completed / tasks.Length;
         bool animate = IsLoaded && SystemParameters.ClientAreaAnimation;
         SmallRing.SetProgress(fraction, animate);
         LargeRing.SetProgress(fraction, animate);
@@ -194,7 +196,6 @@ public partial class MainWindow : Window
 
     private void OpenPanel(object sender, RoutedEventArgs e) => SetExpanded(true);
     private void CollapsePanel(object sender, RoutedEventArgs e) => SetExpanded(false);
-    private void TaskClicked(object sender, RoutedEventArgs e) => UpdateProgress();
     private void ResetTasks(object sender, RoutedEventArgs e) => LoadSamples();
     private void QuitApp(object sender, RoutedEventArgs e) => Close();
 }

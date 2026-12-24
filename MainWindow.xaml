@@ -24,7 +24,7 @@
                 <StackPanel Orientation="Horizontal">
                     <local:ProgressRing x:Name="SmallRing" Width="19" Height="19"/>
                     <TextBlock x:Name="Summary" Margin="9,0,13,0" VerticalAlignment="Center"
-                               FontSize="13" FontWeight="SemiBold"/>
+                               FontSize="13" FontWeight="SemiBold" MaxWidth="105" TextTrimming="CharacterEllipsis"/>
                     <Path Style="{StaticResource Icon}" Data="M 1,1 L 5,5 9,1" Opacity=".7"/>
                 </StackPanel>
             </Button>
@@ -73,32 +73,49 @@
                     </Button>
                 </Grid>
                 <Border Grid.Row="1" BorderThickness="0,1" BorderBrush="#282F33" Padding="0,3">
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                    <DockPanel>
+                        <TextBlock x:Name="Feedback" DockPanel.Dock="Bottom" Padding="10,6" Visibility="Collapsed"
+                                   Foreground="#FFCD96" FontSize="12" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                                   Focusable="False">
                         <ItemsControl x:Name="TaskList" VerticalAlignment="Center">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <CheckBox Style="{StaticResource TaskRow}" IsChecked="{Binding Done}"
+                                    <CheckBox Style="{StaticResource TaskRow}" IsChecked="{Binding Done, Mode=OneWay}"
                                               Click="TaskClicked"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </ScrollViewer>
+                        </ScrollViewer>
+                    </DockPanel>
                 </Border>
                 <Grid Grid.Row="2" Margin="11,0,3,2">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Path Data="M 0,4 L 7,0.5 14,4 7,7.5 Z M 0,7 L 7,10.5 14,7 M 0,10 L 7,13.5 14,10"
                               Stroke="#ABB2BA" StrokeLineJoin="Round" StrokeThickness="1.25" VerticalAlignment="Center"/>
-                        <TextBlock Text="Sample tasks" FontSize="12" Margin="8,0,0,0"
+                        <TextBlock x:Name="SourceLabel" Text="Sample tasks" FontSize="12" Margin="8,0,0,0"
                                    Foreground="{StaticResource Muted}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="Connect" Style="{StaticResource Action}" Click="ConnectClicked"
+                                ToolTip="Notion connection" AutomationProperties.Name="Notion connection" Padding="7,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}"
+                                      Data="M 6,4 L 8,2 A 3,3 0 0 1 12,6 L 10,8 M 7,9 L 5,11 A 3,3 0 0 1 1,7 L 3,5 M 5,8 L 8,5"/>
+                                <TextBlock x:Name="ConnectLabel" Text="Connect" FontSize="12" Margin="5,0,0,0"/>
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="Reset" Style="{StaticResource Action}" Click="ResetTasks"
                                 AutomationProperties.Name="Reset sample tasks" Padding="8,0">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource Icon}" Data="M 1,1 V 5 H 5 M 1,5 A 6,6 0 1 1 1,10"/>
                                 <TextBlock Text="Reset" FontSize="12" Margin="6,0,0,0"/>
                             </StackPanel>
+                        </Button>
+                        <Button x:Name="Refresh" Style="{StaticResource Action}" Click="RefreshClicked"
+                                Visibility="Collapsed" ToolTip="Refresh tasks" AutomationProperties.Name="Refresh tasks">
+                            <Path Style="{StaticResource Icon}" Data="M 1,1 V 5 H 5 M 1,5 A 6,6 0 1 1 1,10"/>
                         </Button>
                         <Button x:Name="Quit" Style="{StaticResource Action}" ToolTip="Quit Notchion"
                                 Click="QuitApp" AutomationProperties.Name="Quit Notchion">
