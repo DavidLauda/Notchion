@@ -36,9 +36,23 @@ internal sealed record NotionDateFilter(DueDateRange Range, bool IncludeOverdue,
 }
 
 internal sealed record NotionDataSource(string Id, string Name);
-internal sealed record NotionStatus(string Id, string Name, string Group);
+internal sealed record NotionStatus(string Id, string Name, string Group, string Color = "default")
+{
+    public bool IsComplete => Group.Equals("Complete", StringComparison.OrdinalIgnoreCase);
+    public string DisplayColor => Color != "default" ? Color : Group.ToLowerInvariant() switch
+    {
+        "complete" => "green",
+        "in progress" => "blue",
+        _ => "gray"
+    };
+}
 internal sealed record NotionProperty(string Id, string Name, string Type, NotionStatus[] Options);
 
 internal sealed record NotchTask(
     string Title, string Time, bool Done = false, string? PageId = null, string? StatusId = null,
-    bool IsUndated = false);
+    bool IsUndated = false)
+{
+    public string? StatusName { get; init; }
+    public string StatusColor { get; init; } = "gray";
+    public bool HasStatus => StatusName is not null;
+}

@@ -15,6 +15,7 @@ public partial class ConnectionWindow : Window
 
     internal NotionSettings? SavedSettings { get; private set; }
     internal NotchTask[] InitialTasks { get; private set; } = [];
+    internal NotionStatus[] InitialStatuses { get; private set; } = [];
     internal DateTime InitialDate { get; private set; }
 
     internal ConnectionWindow(NotionSettings? settings, string? databaseLink)
@@ -138,7 +139,8 @@ public partial class ConnectionWindow : Window
         await RunAsync("Checking access to your tasks…", async cancel =>
         {
             InitialDate = DateTime.Today;
-            InitialTasks = await new NotionClient(settings.Token).GetTasksAsync(settings, InitialDate, cancel);
+            InitialStatuses = completion.Options;
+            InitialTasks = await new NotionClient(settings.Token).GetTasksAsync(settings, InitialDate, cancel, InitialStatuses);
             cancel.ThrowIfCancellationRequested();
             CredentialStore.Save(settings);
             SavedSettings = settings;

@@ -5,11 +5,11 @@
         Title="Notchion" ShowActivated="False" ResizeMode="NoResize"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False"
-        FontFamily="{StaticResource UiFont}" Foreground="{StaticResource Ink}"
+        FontFamily="{StaticResource BoardFont}" Foreground="{StaticResource Ink}"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
         PreviewKeyDown="OnKeyDown" KeyboardNavigation.TabNavigation="Cycle">
     <Border x:Name="Shell" Width="162" Height="38" VerticalAlignment="Top" HorizontalAlignment="Center"
-            CornerRadius="13" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+            CornerRadius="12" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
             BorderThickness="1" MouseEnter="EnterShell" MouseLeave="LeaveShell">
         <Grid ClipToBounds="True">
             <Button x:Name="Compact" Style="{StaticResource Action}" Width="160" Height="36"
@@ -17,7 +17,7 @@
                 <StackPanel Orientation="Horizontal">
                     <local:ProgressRing x:Name="SmallRing" Width="17" Height="17"/>
                     <TextBlock x:Name="Summary" Margin="8,0,12,0" VerticalAlignment="Center"
-                               FontSize="13" FontWeight="SemiBold" MaxWidth="105" TextTrimming="CharacterEllipsis"/>
+                               FontSize="12" FontWeight="SemiBold" MaxWidth="111" TextTrimming="CharacterEllipsis"/>
                     <Path Style="{StaticResource Icon}" Data="M 1,1 L 5,5 9,1" Opacity=".65"/>
                 </StackPanel>
             </Button>
@@ -80,8 +80,49 @@
                             <ItemsControl x:Name="TaskList" VerticalAlignment="Top">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <CheckBox Style="{StaticResource TaskRow}" IsChecked="{Binding Done, Mode=OneWay}"
-                                                  Click="TaskClicked"/>
+                                        <Grid>
+                                            <CheckBox x:Name="CheckTask" Style="{StaticResource TaskRow}"
+                                                      IsChecked="{Binding Done, Mode=OneWay}" Click="TaskClicked"/>
+                                            <Grid x:Name="StatusTask" Height="{StaticResource TaskRowHeight}" Visibility="Collapsed">
+                                                <Button Style="{StaticResource StatusPill}" Click="StatusClicked"
+                                                        ToolTip="{Binding StatusName}">
+                                                    <AutomationProperties.Name>
+                                                        <MultiBinding StringFormat="{}{0}, {1}. Change status">
+                                                            <Binding Path="Title"/>
+                                                            <Binding Path="StatusName"/>
+                                                        </MultiBinding>
+                                                    </AutomationProperties.Name>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock x:Name="StatusTitle" Text="{Binding Title}" FontSize="14"
+                                                                   Foreground="{StaticResource Ink}" ToolTip="{Binding Title}"
+                                                                   VerticalAlignment="Center" Margin="0,0,8,0"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Time}" FontSize="11"
+                                                                   ToolTip="{Binding Time}" MaxWidth="91"
+                                                                   Foreground="{StaticResource Muted}" Margin="0,0,10,0"
+                                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Ellipse Width="6" Height="6" Margin="0,0,5,0"
+                                                                     Fill="{Binding StatusColor, Converter={StaticResource StatusPalette}}"/>
+                                                            <TextBlock Text="{Binding StatusName}" FontSize="11" VerticalAlignment="Center"
+                                                                       MaxWidth="91" TextTrimming="CharacterEllipsis"/>
+                                                            <Path Style="{StaticResource Icon}" Data="M 1,1 L 4,4 7,1" Margin="6,0,0,0"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Button>
+                                            </Grid>
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding HasStatus}" Value="True">
+                                                <Setter TargetName="CheckTask" Property="Visibility" Value="Collapsed"/>
+                                                <Setter TargetName="StatusTask" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -90,15 +131,18 @@
                 </Border>
                 <Border Grid.Row="2" Padding="11,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}">
                     <DockPanel LastChildFill="False">
-                        <Button x:Name="Connect" Style="{StaticResource Action}" Click="ConnectClicked"
-                                ToolTip="Connect to Notion" AutomationProperties.Name="Connect to Notion"
-                                Padding="8,0">
-                            <StackPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="Connect" Style="{StaticResource Action}" Click="ConnectClicked"
+                                    ToolTip="Connect to Notion" AutomationProperties.Name="Connect to Notion">
                                 <Path Style="{StaticResource Icon}"
                                       Data="M 1,3 H 15 M 1,8 H 15 M 1,13 H 15 M 5,1 V 5 M 11,6 V 10 M 6,11 V 15"/>
-                                <TextBlock x:Name="ConnectLabel" Text="Connect" FontSize="12" Margin="7,0,0,0"/>
-                            </StackPanel>
-                        </Button>
+                            </Button>
+                            <Button x:Name="NewTask" Style="{StaticResource Action}" Click="NewTaskClicked"
+                                    Visibility="Collapsed" Foreground="{StaticResource AccentText}"
+                                    ToolTip="New task" AutomationProperties.Name="New task">
+                                <Path Style="{StaticResource Icon}" Data="M 1,7 H 13 M 7,1 V 13"/>
+                            </Button>
+                        </StackPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button x:Name="Reset" Style="{StaticResource Action}" Click="ResetTasks"
                                     AutomationProperties.Name="Reset sample tasks" Padding="8,0">

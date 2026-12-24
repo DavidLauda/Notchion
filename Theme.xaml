@@ -1,8 +1,11 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:w="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xmlns:local="clr-namespace:Notchion">
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="BoardFont">iA Writer Mono S, iA Writer Mono, Cascadia Mono, Consolas</FontFamily>
+    <CornerRadius x:Key="CardRadius">10</CornerRadius>
     <SolidColorBrush x:Key="Surface" Color="#222221"/>
     <SolidColorBrush x:Key="Field" Color="#2B2B29"/>
     <SolidColorBrush x:Key="Hover" Color="#353532"/>
@@ -13,7 +16,8 @@
     <SolidColorBrush x:Key="Accent" Color="#75ADDF"/>
     <SolidColorBrush x:Key="Selection" Color="#293E53"/>
     <SolidColorBrush x:Key="Notice" Color="#F0C392"/>
-    <sys:Double x:Key="TaskRowHeight">40</sys:Double>
+    <sys:Double x:Key="TaskRowHeight">44</sys:Double>
+    <local:StatusPalette x:Key="StatusPalette"/>
 
     <Style x:Key="KeyboardOutline" TargetType="Control">
         <Setter Property="Template">
@@ -69,6 +73,93 @@
         <Setter Property="Background" Value="#31679E"/>
         <Setter Property="BorderBrush" Value="#6096CA"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="StatusPill" TargetType="Button" BasedOn="{StaticResource Action}">
+        <Setter Property="FontFamily" Value="{StaticResource BoardFont}"/>
+        <Setter Property="Height" Value="Auto"/>
+        <Setter Property="Margin" Value="0,3"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Foreground" Value="{Binding StatusColor, Converter={StaticResource StatusPalette}}"/>
+        <Setter Property="Background"
+                Value="{Binding StatusColor, Converter={StaticResource StatusPalette}, ConverterParameter=Fill}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Pill" CornerRadius="{StaticResource CardRadius}" Background="{TemplateBinding Background}"
+                            BorderThickness="1" BorderBrush="#0AFFFFFF" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Pill" Property="Background"
+                                    Value="{Binding StatusColor, Converter={StaticResource StatusPalette}, ConverterParameter=Hover}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Pill" Property="Background"
+                                    Value="{Binding StatusColor, Converter={StaticResource StatusPalette}, ConverterParameter=Hover}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Pill" Property="Opacity" Value=".85"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Pill" Property="Opacity" Value=".62"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <DataTemplate x:Key="StatusOption">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center"
+                     Fill="{Binding DisplayColor, Converter={StaticResource StatusPalette}}"/>
+            <TextBlock Text="{Binding Name}" FontFamily="{StaticResource BoardFont}" FontSize="13"
+                       Foreground="{Binding DisplayColor, Converter={StaticResource StatusPalette}}"/>
+        </StackPanel>
+    </DataTemplate>
+    <Style x:Key="StatusMenu" TargetType="ContextMenu">
+        <Setter Property="MinWidth" Value="146"/>
+        <Setter Property="MaxHeight" Value="300"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+                            BorderThickness="1" CornerRadius="{StaticResource CardRadius}" Padding="4">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="StatusMenuItem" TargetType="MenuItem">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Border x:Name="Option" Padding="8,7" CornerRadius="7" Background="Transparent">
+                        <DockPanel>
+                            <TextBlock x:Name="SelectedMark" DockPanel.Dock="Right" Foreground="{StaticResource Ink}"
+                                       Text="✓" Margin="12,0,0,0" Visibility="Hidden" VerticalAlignment="Center"/>
+                            <ContentPresenter ContentSource="Header"/>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="SelectedMark" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Option" Property="Background"
+                                    Value="{Binding Header.DisplayColor, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource StatusPalette}, ConverterParameter=Fill}"/>
+                        </Trigger>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Option" Property="Background"
+                                    Value="{Binding Header.DisplayColor, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource StatusPalette}, ConverterParameter=Hover}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style x:Key="Icon" TargetType="Path">
         <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ButtonBase}}"/>
@@ -178,6 +269,7 @@
         </Setter>
     </Style>
     <Style x:Key="TaskRow" TargetType="CheckBox" BasedOn="{StaticResource CheckMark}">
+        <Setter Property="FontFamily" Value="{StaticResource BoardFont}"/>
         <Setter Property="Height" Value="{StaticResource TaskRowHeight}"/>
         <Setter Property="Padding" Value="9,0"/>
         <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>

@@ -11,10 +11,11 @@ public partial class MainWindow
 {
     private readonly DispatcherTimer notionRefresh = new() { Interval = TimeSpan.FromMinutes(1) };
     private readonly CancellationTokenSource lifetime = new();
-    private readonly Dictionary<string, string> previousStatuses = new();
+    private NotionStatus[] statusOptions = [];
     private NotionSettings? notion;
     private DateTime lastRefreshDate;
     private bool notionBusy, configuring;
+    private ContextMenu? statusMenu;
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -49,9 +50,9 @@ public partial class MainWindow
 
     private async void RefreshClicked(object sender, RoutedEventArgs e) => await RefreshNotionAsync();
 
-    private async Task RefreshNotionAsync()
+    private async Task RefreshNotionAsync(string? createdPageId = null)
     {
-        if (notion is not { } settings || notionBusy || configuring)
+        if (notion is not { } settings || notionBusy || configuring || statusMenu is not null)
             return;
         var cancel = lifetime.Token;
         DateTime today = lastRefreshDate = DateTime.Today;
@@ -60,19 +61,23 @@ public partial class MainWindow
             SetTasks(today, []);
         try
         {
-            var rows = await new NotionClient(settings.Token).GetTasksAsync(settings, today, cancel);
+            var client = new NotionClient(settings.Token);
+            statusOptions = await client.GetStatusOptionsAsync(settings, cancel);
+            var rows = await client.GetTasksAsync(settings, today, cancel, statusOptions);
             cancel.ThrowIfCancellationRequested();
             SetTasks(today, rows);
-            SetFeedback("");
+            SetFeedback(createdPageId is null ? "" : rows.Any(row => row.PageId == createdPageId)
+                ? "Task added to Notion." : "Task added to Notion. It’s outside your current view.");
         }
         catch (NotionException error)
         {
-            SetFeedback(error.Message);
+            SetFeedback(createdPageId is null ? error.Message : "Task added. The list couldn’t refresh. " + error.Message);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
         catch (Exception error) when (IsInvalidResponse(error))
         {
-            SetFeedback("Couldn’t read tasks. Check your database columns in connection settings.");
+            SetFeedback((createdPageId is null ? "" : "Task added. ") +
+                "Couldn’t read tasks. Check your database columns in connection settings.");
         }
         finally
         {
@@ -105,19 +110,13 @@ public partial class MainWindow
 
         var settings = notion;
         var cancel = lifetime.Token;
-        string? status = done ? settings.DoneStatusId :
-            previousStatuses.GetValueOrDefault(pageId) ?? settings.ReopenStatusId;
         SetNotionBusy(true);
         SetFeedback("Saving to Notion…");
         try
         {
-            await new NotionClient(settings.Token).UpdateCompletionAsync(settings, pageId, done, status, cancel);
+            await new NotionClient(settings.Token).UpdateCompletionAsync(settings, pageId, done, null, cancel);
             cancel.ThrowIfCancellationRequested();
-            if (done && task.StatusId is not null)
-                previousStatuses[pageId] = task.StatusId;
-            else if (!done)
-                previousStatuses.Remove(pageId);
-            tasks[index] = task with { Done = done, StatusId = status };
+            tasks[index] = task with { Done = done };
             checkbox.DataContext = tasks[index];
             SetFeedback("");
         }
@@ -133,6 +132,129 @@ public partial class MainWindow
             if (!cancel.IsCancellationRequested)
                 SetNotionBusy(false);
         }
+    }
+
+    private void StatusClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: NotchTask task } button || !expanded || notionBusy || configuring)
+            return;
+        if (statusOptions.Length == 0)
+        {
+            SetFeedback("Refresh to load the available Notion statuses.");
+            return;
+        }
+        CloseStatusMenu();
+        var menu = new ContextMenu
+        {
+            PlacementTarget = button,
+            Placement = PlacementMode.Custom,
+            CustomPopupPlacementCallback = static (popup, row, _) =>
+            [
+                new(new Point(row.Width - popup.Width, row.Height + 3), PopupPrimaryAxis.Horizontal),
+                new(new Point(row.Width - popup.Width, -popup.Height - 3), PopupPrimaryAxis.Horizontal)
+            ],
+            Style = (Style)FindResource("StatusMenu")
+        };
+        foreach (var option in statusOptions)
+        {
+            var item = new MenuItem
+            {
+                Header = option,
+                HeaderTemplate = (DataTemplate)FindResource("StatusOption"),
+                Style = (Style)FindResource("StatusMenuItem"),
+                IsCheckable = true,
+                IsChecked = task.StatusId == option.Id
+            };
+            System.Windows.Automation.AutomationProperties.SetName(item, option.Name);
+            item.Click += async (_, _) =>
+            {
+                menu.IsOpen = false;
+                await UpdateStatusAsync(task, option);
+            };
+            menu.Items.Add(item);
+        }
+        statusMenu = menu;
+        dismiss.Stop();
+        // ContextMenu captures mouse input in a separate window, including moves outside it.
+        menu.PreviewMouseMove += (_, _) =>
+        {
+            if (PointerOverPanelOrMenu())
+                dismiss.Stop();
+            else if (Pin.IsChecked != true)
+                dismiss.Start();
+        };
+        menu.Closed += (_, _) =>
+        {
+            if (statusMenu != menu)
+                return;
+            statusMenu = null;
+            if (expanded && !Shell.IsMouseOver && Pin.IsChecked != true)
+                dismiss.Start();
+        };
+        menu.IsOpen = true;
+    }
+
+    private void CloseStatusMenu()
+    {
+        if (statusMenu is not { } menu)
+            return;
+        statusMenu = null;
+        menu.IsOpen = false;
+    }
+
+    private async Task UpdateStatusAsync(NotchTask task, NotionStatus option)
+    {
+        int index = Array.IndexOf(tasks, task);
+        if (index < 0 || task.StatusId == option.Id || notionBusy ||
+            notion is not { } settings || task.PageId is not { } pageId)
+            return;
+        var cancel = lifetime.Token;
+        bool done = option.IsComplete || option.Id == settings.DoneStatusId;
+        SetNotionBusy(true);
+        SetFeedback("Saving status…");
+        try
+        {
+            await new NotionClient(settings.Token).UpdateCompletionAsync(settings, pageId, done, option.Id, cancel);
+            cancel.ThrowIfCancellationRequested();
+            var updated = (NotchTask[])tasks.Clone();
+            updated[index] = task with
+            {
+                Done = done, StatusId = option.Id, StatusName = option.Name, StatusColor = option.DisplayColor
+            };
+            SetTasks(displayedDate, updated);
+            SetFeedback("");
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+        catch (Exception error) when (error is NotionException || IsInvalidResponse(error))
+        {
+            SetFeedback("Couldn’t confirm the status change. " + (error is NotionException
+                ? error.Message : "Refresh to check the task in Notion."));
+        }
+        finally
+        {
+            if (!cancel.IsCancellationRequested)
+                SetNotionBusy(false);
+        }
+    }
+
+    private async void NewTaskClicked(object sender, RoutedEventArgs e)
+    {
+        if (configuring || notionBusy || notion is not { } settings)
+            return;
+        var dialog = new NewTaskWindow(settings, statusOptions) { Owner = this };
+        configuring = true;
+        try
+        {
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            configuring = false;
+            if (!Shell.IsMouseOver && Pin.IsChecked != true)
+                dismiss.Start();
+        }
+        if (dialog.CreatedPageId is { } pageId)
+            await RefreshNotionAsync(pageId);
     }
 
     private async void ConnectClicked(object sender, RoutedEventArgs e)
@@ -193,6 +315,7 @@ public partial class MainWindow
             if (dialog.ShowDialog() != true)
                 return;
             ApplyConnection(dialog.SavedSettings);
+            statusOptions = dialog.InitialStatuses;
             if (notion is null)
                 LoadSamples();
             else
@@ -217,12 +340,12 @@ public partial class MainWindow
     private void ApplyConnection(NotionSettings? settings)
     {
         notion = settings;
-        previousStatuses.Clear();
-        ConnectLabel.Text = notion is null ? "Connect" : "Settings";
+        statusOptions = [];
         Connect.ToolTip = notion is null ? "Connect to Notion" : "Task display and Notion settings";
         System.Windows.Automation.AutomationProperties.SetName(Connect, (string)Connect.ToolTip);
         Reset.Visibility = notion is null ? Visibility.Visible : Visibility.Collapsed;
         Refresh.Visibility = notion is null ? Visibility.Collapsed : Visibility.Visible;
+        NewTask.Visibility = notion is null ? Visibility.Collapsed : Visibility.Visible;
         notionRefresh.IsEnabled = notion is not null;
     }
 
@@ -242,7 +365,7 @@ public partial class MainWindow
     private void SetNotionBusy(bool busy)
     {
         notionBusy = busy;
-        Connect.IsEnabled = Refresh.IsEnabled = TaskList.IsEnabled = !busy;
+        Connect.IsEnabled = Refresh.IsEnabled = NewTask.IsEnabled = TaskList.IsEnabled = !busy;
         UpdateProgress();
     }
 

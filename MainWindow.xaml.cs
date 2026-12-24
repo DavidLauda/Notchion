@@ -29,13 +29,19 @@ public partial class MainWindow : Window
         dismiss.Tick += (_, _) =>
         {
             dismiss.Stop();
-            if (!Shell.IsMouseOver && Pin.IsChecked != true && !configuring)
+            if (!PointerOverPanelOrMenu() && Pin.IsChecked != true && !configuring)
                 SetExpanded(false);
         };
         desktop.Tick += (_, _) => RefreshDesktop();
         Loaded += OnLoaded;
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible)
+                CloseStatusMenu();
+        };
         Closed += (_, _) =>
         {
+            CloseStatusMenu();
             desktop.Stop();
             hover.Stop();
             dismiss.Stop();
@@ -156,10 +162,18 @@ public partial class MainWindow : Window
             hover.Start();
     }
 
+    private bool PointerOverPanelOrMenu()
+    {
+        if (statusMenu is not { IsOpen: true } menu)
+            return Shell.IsMouseOver;
+        return new Rect(Shell.RenderSize).Contains(Mouse.GetPosition(Shell)) ||
+               new Rect(menu.RenderSize).Contains(Mouse.GetPosition(menu));
+    }
+
     private void LeaveShell(object sender, MouseEventArgs e)
     {
         hover.Stop();
-        if (expanded && Pin.IsChecked != true)
+        if (expanded && Pin.IsChecked != true && statusMenu is null)
             dismiss.Start();
     }
 
@@ -167,6 +181,8 @@ public partial class MainWindow : Window
     {
         hover.Stop();
         dismiss.Stop();
+        if (!open)
+            CloseStatusMenu();
         if (expanded == open)
             return;
 

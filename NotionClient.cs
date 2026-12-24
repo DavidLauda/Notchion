@@ -75,11 +75,23 @@ internal sealed class NotionClient
         {
             string id = option.GetProperty("id").GetString()!;
             return new NotionStatus(id, option.GetProperty("name").GetString()!,
-                groups.GetValueOrDefault(id, ""));
+                groups.GetValueOrDefault(id, ""),
+                option.TryGetProperty("color", out var color) ? color.GetString() ?? "default" : "default");
         }).ToArray();
     }
 
-    public async Task<NotchTask[]> GetTasksAsync(NotionSettings settings, DateTime day, CancellationToken cancel)
+    public async Task<NotionStatus[]> GetStatusOptionsAsync(NotionSettings settings, CancellationToken cancel)
+    {
+        if (settings.CompletionType != "status")
+            return [];
+        var properties = await GetPropertiesAsync(settings.DataSourceId, cancel);
+        return properties.FirstOrDefault(property => property.Id == settings.CompletionPropertyId &&
+            property.Type == "status")?.Options
+            ?? throw new NotionException("The Status column changed. Select it again in connection settings.");
+    }
+
+    public async Task<NotchTask[]> GetTasksAsync(NotionSettings settings, DateTime day, CancellationToken cancel,
+        NotionStatus[]? options = null)
     {
         string dateColumn = settings.DuePropertyId;
         var today = DateOnly.FromDateTime(day);
@@ -109,7 +121,7 @@ internal sealed class NotionClient
             foreach (var page in json.RootElement.GetProperty("results").EnumerateArray())
             {
                 if (page.GetProperty("object").GetString() == "page" &&
-                    ReadTask(page, settings, today, selection) is { } task)
+                    ReadTask(page, settings, today, selection, options) is { } task)
                     tasks.Add(task);
             }
             bool hasMore = json.RootElement.GetProperty("has_more").GetBoolean();
@@ -151,7 +163,7 @@ internal sealed class NotionClient
     }
 
     private static NotchTask? ReadTask(JsonElement page, NotionSettings settings,
-        DateOnly today, NotionDateFilter selection)
+        DateOnly today, NotionDateFilter selection, NotionStatus[]? options)
     {
         var properties = page.GetProperty("properties").EnumerateObject()
             .ToDictionary(property => property.Value.GetProperty("id").GetString()!, property => property.Value);
@@ -162,10 +174,14 @@ internal sealed class NotionClient
             !title.TryGetProperty("title", out var richText) ||
             !completion.TryGetProperty(settings.CompletionType, out var value))
             throw new NotionException("The database columns changed. Open connection settings to select them again.");
-        string? statusId = settings.CompletionType == "status" && value.ValueKind == JsonValueKind.Object
+        bool usesStatus = settings.CompletionType == "status";
+        string? statusId = usesStatus && value.ValueKind == JsonValueKind.Object
             ? value.GetProperty("id").GetString() : null;
-        bool done = settings.CompletionType == "checkbox"
-            ? value.GetBoolean() : string.Equals(statusId, settings.DoneStatusId, StringComparison.OrdinalIgnoreCase);
+        var status = options?.FirstOrDefault(option => option.Id.Equals(statusId, StringComparison.OrdinalIgnoreCase));
+        bool done = usesStatus
+            ? status?.IsComplete == true || (statusId is not null &&
+                statusId.Equals(settings.DoneStatusId, StringComparison.OrdinalIgnoreCase))
+            : value.GetBoolean();
         bool undated = date.ValueKind == JsonValueKind.Null;
         if (undated && (!selection.IncludeUndated || done))
             return null;
@@ -199,9 +215,19 @@ internal sealed class NotionClient
             }
         }
         string name = string.Concat(richText.EnumerateArray().Select(part => part.GetProperty("plain_text").GetString()));
+        string? statusName = usesStatus ? status?.Name ?? StatusText(value, "name") ?? "Set status" : null;
+        string statusColor = status?.DisplayColor ?? StatusText(value, "color") ?? (done ? "green" : "gray");
         return new NotchTask(string.IsNullOrWhiteSpace(name) ? "Untitled task" : name, time,
-            done, page.GetProperty("id").GetString(), statusId, undated);
+            done, page.GetProperty("id").GetString(), statusId, undated)
+        {
+            StatusName = statusName,
+            StatusColor = statusColor
+        };
     }
+
+    private static string? StatusText(JsonElement status, string field) =>
+        status.ValueKind == JsonValueKind.Object && status.TryGetProperty(field, out var property)
+            ? property.GetString() : null;
 
     public async Task UpdateCompletionAsync(NotionSettings settings, string pageId,
         bool done, string? statusId, CancellationToken cancel)
@@ -213,10 +239,33 @@ internal sealed class NotionClient
         using var response = await SendAsync(HttpMethod.Patch, $"pages/{Guid.Parse(pageId):D}", body, cancel);
     }
 
+    public async Task<string> CreateTaskAsync(NotionSettings settings, string title, DateOnly? due,
+        string? statusId, CancellationToken cancel)
+    {
+        var properties = new Dictionary<string, object>
+        {
+            [settings.TitlePropertyId] = new { title = new[] { new { type = "text", text = new { content = title } } } }
+        };
+        if (due is { } date)
+            properties[settings.DuePropertyId] = new { date = new { start = IsoDay(date) } };
+        if (settings.CompletionType == "status" && statusId is not null)
+            properties[settings.CompletionPropertyId] = new { status = new { id = statusId } };
+        var body = new
+        {
+            parent = new { type = "data_source_id", data_source_id = Guid.Parse(settings.DataSourceId).ToString("D") },
+            properties
+        };
+        using var response = await SendAsync(HttpMethod.Post, "pages", body, cancel);
+        return response.RootElement.GetProperty("id").GetString()
+            ?? throw new NotionException("Notion didn’t return the new task’s ID. Check the database before trying again.");
+    }
+
     private static string IsoDay(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private async Task<JsonDocument> SendAsync(HttpMethod method, string path, object? body, CancellationToken cancel)
     {
+        bool creatingTask = method == HttpMethod.Post && path == "pages";
+        const string uncertainCreate = "Couldn’t confirm the new task. Check the database before trying again.";
         using var request = new HttpRequestMessage(method, new Uri("https://api.notion.com/v1/" + path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("Notion-Version", "2026-12-01");
@@ -229,10 +278,13 @@ internal sealed class NotionClient
                 throw new NotionException(response.StatusCode switch
                 {
                     HttpStatusCode.Unauthorized => "Notion rejected the token. Check it in connection settings.",
+                    HttpStatusCode.Forbidden when creatingTask =>
+                        "Enable Insert content for Notchion in the Notion Developer Portal, then try again.",
                     HttpStatusCode.Forbidden => "Check the connection’s Read content and Update content permissions.",
                     HttpStatusCode.NotFound => "Notion couldn’t find the item. Check the link and add the connection to the source database.",
                     HttpStatusCode.BadRequest => "Notion rejected the request. Check the database columns and status options.",
                     HttpStatusCode.TooManyRequests => "Notion is limiting requests. Try again in a moment.",
+                    _ when creatingTask && (int)response.StatusCode >= 500 => uncertainCreate,
                     _ => "Notion couldn’t complete the request. Try again."
                 });
             await using var stream = await response.Content.ReadAsStreamAsync(cancel);
@@ -240,15 +292,15 @@ internal sealed class NotionClient
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
-            throw new NotionException("Notion took too long to respond. Try again.");
+            throw new NotionException(creatingTask ? uncertainCreate : "Notion took too long to respond. Try again.");
         }
         catch (HttpRequestException)
         {
-            throw new NotionException("Couldn’t reach Notion. Check your internet connection.");
+            throw new NotionException(creatingTask ? uncertainCreate : "Couldn’t reach Notion. Check your internet connection.");
         }
         catch (IOException)
         {
-            throw new NotionException("The connection to Notion was interrupted. Try again.");
+            throw new NotionException(creatingTask ? uncertainCreate : "The connection to Notion was interrupted. Try again.");
         }
     }
 }
