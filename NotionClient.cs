@@ -82,15 +82,17 @@ internal sealed class NotionClient
     public async Task<NotchTask[]> GetTasksAsync(NotionSettings settings, DateTime day, CancellationToken cancel)
     {
         string dateColumn = settings.DuePropertyId;
-        // Include adjacent dates in the server query, then use the PC's local date for timed tasks.
-        var filter = new
+        var today = DateOnly.FromDateTime(day);
+        var selection = settings.EffectiveDateFilter;
+        var filter = BuildDateFilter(dateColumn, today, selection);
+        if (filter is null)
+            return [];
+        // The API returns only the title unless the other properties are requested explicitly.
+        string fields = string.Join("&", new[]
         {
-            and = new object[]
-            {
-                new { property = dateColumn, date = new { on_or_after = IsoDay(day.AddDays(-1)) } },
-                new { property = dateColumn, date = new { before = IsoDay(day.AddDays(2)) } }
-            }
-        };
+            settings.TitlePropertyId, settings.DuePropertyId, settings.CompletionPropertyId
+        }.Select(id => "filter_properties=" + Uri.EscapeDataString(id)));
+        string path = $"data_sources/{Guid.Parse(settings.DataSourceId):D}/query?{fields}";
         var tasks = new List<NotchTask>();
         string? cursor = null;
         do
@@ -103,11 +105,11 @@ internal sealed class NotionClient
             };
             if (cursor is not null)
                 query["start_cursor"] = cursor;
-            using var json = await SendAsync(HttpMethod.Post,
-                $"data_sources/{Guid.Parse(settings.DataSourceId):D}/query", query, cancel);
+            using var json = await SendAsync(HttpMethod.Post, path, query, cancel);
             foreach (var page in json.RootElement.GetProperty("results").EnumerateArray())
             {
-                if (page.GetProperty("object").GetString() == "page" && ReadTask(page, settings, day) is { } task)
+                if (page.GetProperty("object").GetString() == "page" &&
+                    ReadTask(page, settings, today, selection) is { } task)
                     tasks.Add(task);
             }
             bool hasMore = json.RootElement.GetProperty("has_more").GetBoolean();
@@ -117,10 +119,39 @@ internal sealed class NotionClient
             cursor = hasMore ? next : null;
         }
         while (cursor is not null);
-        return tasks.ToArray();
+        return tasks.OrderBy(task => task.IsUndated).ToArray();
     }
 
-    private static NotchTask? ReadTask(JsonElement page, NotionSettings settings, DateTime day)
+    private static object? BuildDateFilter(string column, DateOnly today, NotionDateFilter selection)
+    {
+        var categories = new List<object>();
+        if (selection.Range != DueDateRange.None || selection.IncludeOverdue)
+        {
+            var bounds = new List<object>();
+            // Widen each boundary by a day so the server cannot exclude a date near a local midnight.
+            if (!selection.IncludeOverdue)
+                bounds.Add(new { property = column, date = new { on_or_after = IsoDay(today.AddDays(-1)) } });
+            if (selection.EndExclusive(today) is { } end)
+                bounds.Add(new { property = column, date = new { before = IsoDay(end.AddDays(1)) } });
+            categories.Add(bounds.Count switch
+            {
+                0 => new { property = column, date = new { is_not_empty = true } },
+                1 => bounds[0],
+                _ => new { and = bounds }
+            });
+        }
+        if (selection.IncludeUndated)
+            categories.Add(new { property = column, date = new { is_empty = true } });
+        return categories.Count switch
+        {
+            0 => null,
+            1 => categories[0],
+            _ => new { or = categories }
+        };
+    }
+
+    private static NotchTask? ReadTask(JsonElement page, NotionSettings settings,
+        DateOnly today, NotionDateFilter selection)
     {
         var properties = page.GetProperty("properties").EnumerateObject()
             .ToDictionary(property => property.Value.GetProperty("id").GetString()!, property => property.Value);
@@ -131,29 +162,45 @@ internal sealed class NotionClient
             !title.TryGetProperty("title", out var richText) ||
             !completion.TryGetProperty(settings.CompletionType, out var value))
             throw new NotionException("The database columns changed. Open connection settings to select them again.");
-        if (date.ValueKind == JsonValueKind.Null)
-            return null;
-        string? start = date.GetProperty("start").GetString();
-        string time = "";
-        if (DateOnly.TryParseExact(start, "yyyy-MM-dd", CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out var allDay))
-        {
-            if (allDay != DateOnly.FromDateTime(day))
-                return null;
-        }
-        else if (DateTimeOffset.TryParse(start, CultureInfo.InvariantCulture, DateTimeStyles.None, out var timed) &&
-                 timed.LocalDateTime.Date == day.Date)
-            time = timed.LocalDateTime.ToString("t");
-        else
-            return null;
-
-        string name = string.Concat(richText.EnumerateArray().Select(part => part.GetProperty("plain_text").GetString()));
         string? statusId = settings.CompletionType == "status" && value.ValueKind == JsonValueKind.Object
             ? value.GetProperty("id").GetString() : null;
         bool done = settings.CompletionType == "checkbox"
             ? value.GetBoolean() : string.Equals(statusId, settings.DoneStatusId, StringComparison.OrdinalIgnoreCase);
+        bool undated = date.ValueKind == JsonValueKind.Null;
+        if (undated && (!selection.IncludeUndated || done))
+            return null;
+
+        string time = "No due date";
+        if (!undated)
+        {
+            string? start = date.GetProperty("start").GetString();
+            bool allDay = DateOnly.TryParseExact(start, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var dueDay);
+            string clock = "";
+            if (!allDay)
+            {
+                if (!DateTimeOffset.TryParse(start, CultureInfo.InvariantCulture, DateTimeStyles.None, out var timed))
+                    return null;
+                dueDay = DateOnly.FromDateTime(timed.LocalDateTime);
+                clock = timed.LocalDateTime.ToString("t");
+            }
+            if (dueDay < today)
+            {
+                if (!selection.IncludeOverdue || done)
+                    return null;
+                time = "Overdue · " + dueDay.ToString("MMM d");
+            }
+            else
+            {
+                if (selection.EndExclusive(today) is { } end && dueDay >= end)
+                    return null;
+                time = dueDay == today ? clock :
+                    dueDay.ToString("MMM d") + (allDay ? "" : " · " + clock);
+            }
+        }
+        string name = string.Concat(richText.EnumerateArray().Select(part => part.GetProperty("plain_text").GetString()));
         return new NotchTask(string.IsNullOrWhiteSpace(name) ? "Untitled task" : name, time,
-            done, page.GetProperty("id").GetString(), statusId);
+            done, page.GetProperty("id").GetString(), statusId, undated);
     }
 
     public async Task UpdateCompletionAsync(NotionSettings settings, string pageId,
@@ -166,7 +213,7 @@ internal sealed class NotionClient
         using var response = await SendAsync(HttpMethod.Patch, $"pages/{Guid.Parse(pageId):D}", body, cancel);
     }
 
-    private static string IsoDay(DateTime day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static string IsoDay(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private async Task<JsonDocument> SendAsync(HttpMethod method, string path, object? body, CancellationToken cancel)
     {

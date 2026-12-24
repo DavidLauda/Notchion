@@ -44,7 +44,7 @@
                     <local:ProgressRing x:Name="LargeRing" Height="39" Width="39"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="13,0,0,0">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Today" FontSize="20" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="TitleLabel" Text="Today" FontSize="20" FontWeight="SemiBold"/>
                             <TextBlock x:Name="DateLabel" Margin="10,0,0,3" FontSize="12"
                                        VerticalAlignment="Bottom" Foreground="{StaticResource Muted}"/>
                         </StackPanel>
@@ -99,7 +99,7 @@
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button x:Name="Connect" Style="{StaticResource Action}" Click="ConnectClicked"
-                                ToolTip="Notion connection" AutomationProperties.Name="Notion connection" Padding="7,0">
+                                ToolTip="Connect to Notion" AutomationProperties.Name="Connect to Notion" Padding="7,0">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource Icon}"
                                       Data="M 6,4 L 8,2 A 3,3 0 0 1 12,6 L 10,8 M 7,9 L 5,11 A 3,3 0 0 1 1,7 L 3,5 M 5,8 L 8,5"/>

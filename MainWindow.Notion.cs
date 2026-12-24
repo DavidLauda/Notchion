@@ -135,7 +135,52 @@ public partial class MainWindow
         }
     }
 
-    private void ConnectClicked(object sender, RoutedEventArgs e) => OpenConnection();
+    private async void ConnectClicked(object sender, RoutedEventArgs e)
+    {
+        if (configuring || notionBusy)
+            return;
+        if (notion is not { } settings)
+        {
+            OpenConnection();
+            return;
+        }
+
+        var dialog = new TaskDisplayWindow(settings.EffectiveDateFilter) { Owner = this };
+        configuring = true;
+        try
+        {
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            configuring = false;
+            if (!Shell.IsMouseOver && Pin.IsChecked != true)
+                dismiss.Start();
+        }
+
+        if (dialog.ManageConnection)
+        {
+            OpenConnection();
+            return;
+        }
+        if (dialog.SelectedFilter is not { } filter || filter == settings.EffectiveDateFilter)
+            return;
+
+        var updated = settings with { DateFilter = filter };
+        try
+        {
+            CredentialStore.Save(updated);
+        }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            SetFeedback("Windows couldn’t save the task display settings.");
+            return;
+        }
+        notion = updated;
+        SetTasks(DateTime.Today, []);
+        SetFeedback("");
+        await RefreshNotionAsync();
+    }
 
     private void OpenConnection()
     {
@@ -175,6 +220,8 @@ public partial class MainWindow
         previousStatuses.Clear();
         SourceLabel.Text = notion is null ? "Sample tasks" : "Notion";
         ConnectLabel.Text = notion is null ? "Connect" : "Settings";
+        Connect.ToolTip = notion is null ? "Connect to Notion" : "Task display and Notion settings";
+        System.Windows.Automation.AutomationProperties.SetName(Connect, (string)Connect.ToolTip);
         Reset.Visibility = notion is null ? Visibility.Visible : Visibility.Collapsed;
         Refresh.Visibility = notion is null ? Visibility.Collapsed : Visibility.Visible;
         notionRefresh.IsEnabled = notion is not null;

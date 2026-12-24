@@ -134,8 +134,8 @@ public partial class ConnectionWindow : Window
         }
 
         var settings = new NotionSettings(Token.Password.Trim(), databaseId.ToString(), source.Id, titleColumn.Id,
-            due.Id, completion.Id, completion.Type, done, reopen);
-        await RunAsync("Checking access to today’s tasks…", async cancel =>
+            due.Id, completion.Id, completion.Type, done, reopen, current?.DateFilter);
+        await RunAsync("Checking access to your tasks…", async cancel =>
         {
             InitialDate = DateTime.Today;
             InitialTasks = await new NotionClient(settings.Token).GetTasksAsync(settings, InitialDate, cancel);

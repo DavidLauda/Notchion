@@ -108,10 +108,15 @@ public partial class MainWindow : Window
     {
         int completed = tasks.Count(task => task.Done);
         int remaining = tasks.Length - completed;
+        var filter = notion?.EffectiveDateFilter;
+        bool todayOnly = (filter is null || filter is { Range: DueDateRange.Today, IncludeOverdue: false }) &&
+            !tasks.Any(task => task.IsUndated);
+        TitleLabel.Text = todayOnly ? "Today" : "Tasks";
         Summary.Text = tasks.Length == 0 ? (notionBusy ? "Syncing…" : "No tasks") :
-            remaining == 0 ? "All done!" : $"{remaining} left today";
-        ProgressLabel.Text = tasks.Length == 0 ? (notionBusy ? "Loading today’s tasks" : "No tasks due today") :
-            remaining == 0 ? "All done for today" : $"{completed} of {tasks.Length} complete";
+            remaining == 0 ? "All done!" : todayOnly ? $"{remaining} left today" : $"{remaining} left";
+        ProgressLabel.Text = tasks.Length == 0
+            ? (notionBusy ? "Loading tasks…" : "No tasks to show")
+            : remaining == 0 && todayOnly ? "All done for today" : $"{completed} of {tasks.Length} complete";
         System.Windows.Automation.AutomationProperties.SetName(Compact, $"Open tasks, {Summary.Text}");
         double fraction = tasks.Length == 0 ? 0 : (double)completed / tasks.Length;
         bool animate = IsLoaded && SystemParameters.ClientAreaAnimation;
