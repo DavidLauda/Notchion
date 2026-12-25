@@ -18,7 +18,9 @@
         </Style>
     </Window.Resources>
     <StackPanel Margin="22,17,22,18">
-        <TextBlock Text="New event" FontSize="23" FontWeight="SemiBold"/>
+        <TextBlock x:Name="Heading" Text="New event" FontSize="23" FontWeight="SemiBold"/>
+        <TextBlock x:Name="EditNotice" Foreground="{StaticResource Notice}" FontSize="12"
+                   Margin="0,8,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
         <StackPanel x:Name="Fields">
             <Label Content="Event _title" Target="{Binding ElementName=EventTitle}" Style="{StaticResource FieldLabel}"/>
             <TextBox x:Name="EventTitle" Style="{StaticResource TextField}"/>

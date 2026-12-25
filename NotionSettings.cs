@@ -55,4 +55,8 @@ internal sealed record NotchTask(
     public string? StatusName { get; init; }
     public string StatusColor { get; init; } = "gray";
     public bool HasStatus => StatusName is not null;
+    public DateOnly? DueDay { get; init; }
+    public string? DueStart { get; init; }
+    public string? DueEnd { get; init; }
+    public bool Editable => PageId != null;
 }

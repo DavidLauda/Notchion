@@ -23,6 +23,7 @@ public partial class MainWindow
         if (desktop.IsEnabled)
             return;
         desktop.Start();
+        Agenda.Start();
         notionRefresh.Tick += async (_, _) => await RefreshNotionAsync();
         try
         {
@@ -51,11 +52,12 @@ public partial class MainWindow
 
     private async void RefreshClicked(object sender, RoutedEventArgs e) => await RefreshNotionAsync();
 
-    private async Task RefreshNotionAsync(string? createdPageId = null)
+    private async Task RefreshNotionAsync(string? createdPageId = null, bool edited = false)
     {
         if (notion is not { } settings || notionBusy || configuring || statusMenu is not null)
             return;
         var cancel = lifetime.Token;
+        string saved = edited ? "Task updated." : "Task added to Notion.";
         DateTime today = lastRefreshDate = DateTime.Today;
         SetNotionBusy(true);
         if (displayedDate != today)
@@ -68,16 +70,16 @@ public partial class MainWindow
             cancel.ThrowIfCancellationRequested();
             SetTasks(today, rows);
             SetFeedback(createdPageId is null ? "" : rows.Any(row => row.PageId == createdPageId)
-                ? "Task added to Notion." : "Task added to Notion. It’s outside your current view.");
+                ? saved : saved + " It’s outside your current view.");
         }
         catch (NotionException error)
         {
-            SetFeedback(createdPageId is null ? error.Message : "Task added. The list couldn’t refresh. " + error.Message);
+            SetFeedback(createdPageId is null ? error.Message : saved + " The list couldn’t refresh. " + error.Message);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
         catch (Exception error) when (IsInvalidResponse(error))
         {
-            SetFeedback((createdPageId is null ? "" : "Task added. ") +
+            SetFeedback((createdPageId is null ? "" : saved + " ") +
                 "Couldn’t read tasks. Check your database columns in connection settings.");
         }
         finally
@@ -254,14 +256,24 @@ public partial class MainWindow
         }
     }
 
-    private async void NewTaskClicked(object sender, RoutedEventArgs e)
+    private void NewTaskClicked(object sender, RoutedEventArgs e) => OpenTask(null);
+
+    private void EditTaskClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: NotchTask { Editable: true } task }) OpenTask(task);
+    }
+
+    private async void OpenTask(NotchTask? task)
     {
         if (configuring || notionBusy || notion is not { } settings)
             return;
-        var dialog = new NewTaskWindow(settings, statusOptions);
+        var dialog = new NewTaskWindow(settings, statusOptions, task);
         ShowPanelDialog(dialog);
         if (dialog.CreatedPageId is { } pageId)
-            await RefreshNotionAsync(pageId);
+        {
+            Agenda.InvalidateWeek();
+            await RefreshNotionAsync(pageId, task != null);
+        }
     }
 
     private async void ConnectClicked(object sender, RoutedEventArgs e)
@@ -269,6 +281,7 @@ public partial class MainWindow
         if (configuring || notionBusy)
             return;
         var dialog = new TaskDisplayWindow(notion?.EffectiveDateFilter, boardFont);
+        dialog.Shortcut.Text = shortcutText;
         ShowPanelDialog(dialog);
 
         if (dialog.ManageConnection)
@@ -355,6 +368,7 @@ public partial class MainWindow
         Reset.Visibility = notion is null ? Visibility.Visible : Visibility.Collapsed;
         Refresh.Visibility = notion is null ? Visibility.Collapsed : Visibility.Visible;
         NewTask.Visibility = notion is null ? Visibility.Collapsed : Visibility.Visible;
+        QuickNote.Visibility = NewTask.Visibility;
         notionRefresh.IsEnabled = notion is not null;
     }
 

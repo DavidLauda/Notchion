@@ -28,6 +28,9 @@ public partial class CalendarAgenda : UserControl
     private CancellationTokenSource? login;
     private DateTime selected = DateTime.Today, lastToday = DateTime.Today, lastAttempt;
     private CalendarWeek? week;
+    private CalendarWeek? current;
+    private DateTime currentRead;
+    private bool invalidated;
     private bool loaded, busy, filtering, editing;
     private string? lastDestination;
     private string? error;
@@ -36,13 +39,26 @@ public partial class CalendarAgenda : UserControl
     public CalendarAgenda()
     {
         InitializeComponent();
-        IsVisibleChanged += (_, _) =>
-        {
-            timer.IsEnabled = IsVisible;
-            if (IsVisible) CheckSchedule();
-        };
+        IsVisibleChanged += (_, _) => { if (IsVisible) CheckSchedule(); };
         timer.Tick += (_, _) => CheckSchedule();
     }
+
+    internal void Start()
+    {
+        timer.Start();
+        CheckSchedule();
+    }
+
+    internal void InvalidateWeek()
+    {
+        invalidated = true;
+        currentRead = DateTime.MinValue;
+        if (!busy && IsVisible) CheckSchedule();
+    }
+
+    internal CalendarEntry? Upcoming(DateTime now) =>
+        client.Connected && DateTime.UtcNow - currentRead < TimeSpan.FromMinutes(15)
+            ? current?.Upcoming(now, hidden) : null;
 
     public void Stop()
     {
@@ -67,19 +83,28 @@ public partial class CalendarAgenda : UserControl
             if (selected == lastToday) selected = DateTime.Today;
             lastToday = DateTime.Today;
         }
-        if (!busy && !filtering && client.Connected &&
-            (DateTime.UtcNow - lastAttempt >= TimeSpan.FromMinutes(5) || week?.Monday != Monday && error == null))
-            _ = LoadWeek();
-        else Render();
+        if (!busy && client.Connected)
+        {
+            bool currentExpired = current?.Monday != CalendarWeek.StartOf(DateTime.Today) ||
+                DateTime.UtcNow - currentRead >= TimeSpan.FromMinutes(5);
+            if (IsVisible && !filtering && (invalidated || DateTime.UtcNow - lastAttempt >= TimeSpan.FromMinutes(5) ||
+                    week?.Monday != Monday && error == null))
+                _ = LoadWeek();
+            else if (currentExpired && (!IsVisible || Monday != CalendarWeek.StartOf(DateTime.Today)))
+                _ = LoadWeek(background: true);
+            else if (IsVisible) Render();
+        }
+        else if (IsVisible) Render();
     }
 
-    private async Task LoadWeek(bool connect = false)
+    private async Task LoadWeek(bool connect = false, bool background = false)
     {
         if (busy) return;
         busy = true;
         error = null;
         lastAttempt = DateTime.UtcNow;
-        DateTime requested = Monday;
+        DateTime requested = background ? CalendarWeek.StartOf(DateTime.Today) : Monday;
+        invalidated = false;
         if (connect) login = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         Render();
         try
@@ -91,7 +116,13 @@ public partial class CalendarAgenda : UserControl
                 login = null;
                 Render();
             }
-            week = await client.GetWeekAsync(requested, lifetime.Token);
+            var received = await client.GetWeekAsync(requested, lifetime.Token);
+            if (received.Monday == CalendarWeek.StartOf(DateTime.Today))
+            {
+                current = received;
+                currentRead = DateTime.UtcNow;
+            }
+            if (!background || requested == Monday) week = received;
         }
         catch (NotionException ex) { error = ex.Message; }
         catch (OperationCanceledException)
@@ -117,7 +148,8 @@ public partial class CalendarAgenda : UserControl
             busy = false;
         }
         if (lifetime.IsCancellationRequested) return;
-        if (client.Connected && Monday != requested && IsVisible) await LoadWeek();
+        if (client.Connected && IsVisible && (invalidated || Monday != requested && (!background || week?.Monday != Monday)))
+            await LoadWeek();
         else Render();
     }
 
@@ -169,7 +201,7 @@ public partial class CalendarAgenda : UserControl
                 Dot = count > 0 ? Visibility.Visible : Visibility.Hidden
             };
         }).ToArray();
-        Events.ItemsSource = rows.Select(e => new { e.Title, e.Source, Time = e.TimeOn(selected) }).ToArray();
+        Events.ItemsSource = rows.Select(e => new { e.Title, e.Source, Time = e.TimeOn(selected), Entry = e }).ToArray();
         string? message = error ?? (week?.Monday == Monday && week.Partial ? "Some calendars were unavailable." :
             rows.Length > 0 ? null : busy ? "Loading events…" :
             week?.Sources.Length == 0 ? "No calendars connected in Notion Calendar." :
@@ -193,10 +225,16 @@ public partial class CalendarAgenda : UserControl
     private void Today(object sender, RoutedEventArgs e) => SelectDate(DateTime.Today);
     private async void Refresh(object sender, RoutedEventArgs e) => await LoadWeek();
 
-    private async void NewEventClicked(object sender, RoutedEventArgs e)
+    private void NewEventClicked(object sender, RoutedEventArgs e) => OpenEvent(null);
+    private void EditEvent(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: CalendarEntry { Editable: true } item }) OpenEvent(item);
+    }
+
+    private async void OpenEvent(CalendarEntry? original)
     {
         if (busy || editing || week == null || Window.GetWindow(this) is not MainWindow owner) return;
-        var dialog = new NewEventWindow(client, week.Sources, hidden, selected, lastDestination);
+        var dialog = new NewEventWindow(client, week.Sources, hidden, selected, lastDestination, original);
         editing = true;
         try { owner.ShowPanelDialog(dialog); }
         finally { editing = false; }
@@ -206,24 +244,29 @@ public partial class CalendarAgenda : UserControl
             return;
         }
 
-        lastDestination = item.Source.Key;
+        if (original == null) lastDestination = item.Source.Key;
+        else if (item.Title == original.Title && item.Start == original.Start && item.End == original.End &&
+                 item.AllDay == original.AllDay) return;
+        string saved = original == null ? "Event added." : "Event updated.";
+        if (original != null) currentRead = DateTime.MinValue;
         selected = item.Start.Date;
         EventScroll.ScrollToTop();
         var before = week;
         await LoadWeek();
         if (lifetime.IsCancellationRequested) return;
         bool Matches(CalendarEntry entry) => entry.Source.Key == item.Source.Key &&
-            entry.Title == item.Title && entry.Start == item.Start && entry.AllDay == item.AllDay;
+            entry.Title == item.Title && entry.Start == item.Start && entry.End == item.End &&
+            entry.AllDay == item.AllDay && (original == null || entry.EventId == original.EventId);
         bool found = week != null && week.Monday == CalendarWeek.StartOf(item.Start) &&
             week.Entries.Count(Matches) > before.Entries.Count(Matches);
         if (!dialog.Confirmed && !found)
             error = CalendarClient.Unconfirmed;
         else if (error != null)
-            error = "Event added. " + error;
+            error = saved + " " + error;
         else if (hidden.Contains(item.Source.Key))
-            error = "Event added to a hidden calendar.";
+            error = saved + " This calendar is hidden.";
         else if (!found)
-            error = "Event added. Refresh to see it in your agenda.";
+            error = saved + " Refresh to see it in your agenda.";
         else if (selected == item.Start.Date)
         {
             Events.UpdateLayout();
@@ -250,6 +293,7 @@ public partial class CalendarAgenda : UserControl
             return;
         }
         week = null;
+        current = null;
         lastDestination = null;
         error = null;
         Sources.Children.Clear();

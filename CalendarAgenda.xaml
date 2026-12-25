@@ -70,6 +70,19 @@
                             <DataTemplate>
                                 <Border Background="{StaticResource Field}" Padding="10,8" CornerRadius="8" Margin="0,0,0,5">
                                     <DockPanel>
+                                        <Button DockPanel.Dock="Right" Tag="{Binding Entry}" Click="EditEvent" ToolTip="Edit event"
+                                                AutomationProperties.Name="{Binding Title, StringFormat=Edit event {0}}" MinWidth="25" Width="25">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource Action}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Entry.Editable}" Value="False">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <Path Style="{StaticResource Icon}" Data="M 1,13 L 2,9 10,1 13,4 5,12 Z M 8,3 L 11,6"/>
+                                        </Button>
                                         <Border Width="3" CornerRadius="1.5" Background="{Binding Source.Color}" Margin="0,0,10,0"/>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Title}" FontSize="14" TextWrapping="Wrap"/>

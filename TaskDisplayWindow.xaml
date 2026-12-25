@@ -4,7 +4,11 @@
         Title="Settings" Width="426" Style="{StaticResource DialogWindow}"
         WindowStartupLocation="CenterOwner">
     <StackPanel Margin="23,19,23,18">
-        <TextBlock Text="Task display" FontSize="23" FontWeight="SemiBold"/>
+        <DockPanel>
+            <TextBlock x:Name="Shortcut" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12"
+                       Foreground="{StaticResource Muted}" ToolTip="Open or close Notchion"/>
+            <TextBlock Text="Task display" FontSize="23" FontWeight="SemiBold"/>
+        </DockPanel>
         <Label Content="_Font style" Target="{Binding ElementName=FontList}" Style="{StaticResource FieldLabel}"/>
         <ListBox x:Name="FontList" Background="Transparent" BorderThickness="0" Padding="0"
                  AutomationProperties.Name="Font style" ScrollViewer.HorizontalScrollBarVisibility="Disabled">

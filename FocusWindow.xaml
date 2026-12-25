@@ -1,0 +1,19 @@
+<Window x:Class="Notchion.FocusWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Focus timer" Width="328" WindowStartupLocation="CenterOwner" Style="{StaticResource DialogWindow}">
+    <StackPanel Margin="20,18,20,18">
+        <ComboBox x:Name="Mode" Style="{StaticResource ChoiceField}" DisplayMemberPath="Label"
+                  AutomationProperties.Name="Session duration" SelectionChanged="ModeChanged"/>
+        <TextBlock x:Name="Clock" FontFamily="Cascadia Mono, Consolas" HorizontalAlignment="Center" Margin="0,14,0,7"
+                   FontSize="44" FontWeight="SemiBold"/>
+        <ProgressBar x:Name="Progress" Style="{StaticResource TaskProgressStyle}" Height="4" Maximum="1"/>
+        <TextBlock x:Name="Hint" FontSize="12" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"
+                   Margin="0,12,0,16" AutomationProperties.LiveSetting="Polite"/>
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Button x:Name="Stop" Content="Reset" Style="{StaticResource DialogButton}" Click="Reset" Margin="0,0,4,0"/>
+            <Button x:Name="Play" Grid.Column="1" Style="{StaticResource PrimaryButton}" Click="Toggle" Margin="4,0,0,0" IsDefault="True"/>
+        </Grid>
+    </StackPanel>
+</Window>

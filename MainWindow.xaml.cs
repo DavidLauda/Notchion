@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     {
         Application.Current.Resources["BoardFont"] = boardFont.Family;
         InitializeComponent();
+        SourceInitialized += (_, _) => RegisterShortcut();
         PositionPanel();
         LoadSamples();
         hover.Tick += (_, _) =>
@@ -43,6 +44,7 @@ public partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
+            RemoveShortcut();
             Agenda.Stop();
             CloseStatusMenu();
             desktop.Stop();
@@ -118,6 +120,7 @@ public partial class MainWindow : Window
 
     private void RefreshDesktop()
     {
+        UpdateCompact();
         if (SystemParameters.WorkArea != lastWorkArea)
             PositionPanel();
         if (displayedDate != DateTime.Today && !notionBusy && !configuring)
@@ -131,7 +134,7 @@ public partial class MainWindow : Window
         if (configuring)
             return;
 
-        if (FullscreenDetector.CoversPrimaryDisplay())
+        if (FullscreenDetector.CoversPrimaryDisplay() && !(expanded && IsActive))
         {
             if (IsVisible)
             {
@@ -165,12 +168,12 @@ public partial class MainWindow : Window
         bool todayOnly = (filter is null || filter is { Range: DueDateRange.Today, IncludeOverdue: false }) &&
             !tasks.Any(task => task.IsUndated);
         TitleLabel.Text = todayOnly ? "Today" : "Tasks";
-        Summary.Text = tasks.Length == 0 ? (notionBusy ? "Syncing…" : "No tasks") :
+        taskSummary = tasks.Length == 0 ? (notionBusy ? "Syncing…" : "No tasks") :
             remaining == 0 ? "All done!" : todayOnly ? $"{remaining} left today" : $"{remaining} left";
         ProgressLabel.Text = tasks.Length == 0
             ? (notionBusy ? "Loading tasks…" : "No tasks to show")
             : remaining == 0 && todayOnly ? "All done for today" : $"{completed} of {tasks.Length} complete";
-        System.Windows.Automation.AutomationProperties.SetName(Compact, $"Open tasks, {Summary.Text}");
+        UpdateCompact();
         double fraction = tasks.Length == 0 ? 0 : (double)completed / tasks.Length;
         bool animate = IsLoaded && SystemParameters.ClientAreaAnimation;
         SmallRing.SetProgress(fraction, animate);
@@ -249,6 +252,12 @@ public partial class MainWindow : Window
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control && notion != null)
+        {
+            e.Handled = true;
+            CaptureNote(this, e);
+            return;
+        }
         if (e.Key == Key.Escape)
         {
             SetExpanded(false);

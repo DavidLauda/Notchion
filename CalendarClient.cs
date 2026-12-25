@@ -22,6 +22,7 @@ internal sealed class CalendarClient
     private const string Version = "2026-07-28";
     private const string ListTool = "notion-calendar-list-events";
     private const string CreateTool = "notion-calendar-create-events";
+    private const string UpdateTool = "notion-calendar-update-events";
     internal const string Unconfirmed = "Couldn’t confirm the event. Check Notion Calendar before adding it again.";
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(35) };
@@ -166,14 +167,14 @@ internal sealed class CalendarClient
         var arguments = new
         {
             timeMin = new DateTimeOffset(monday.Date).ToString("o", CultureInfo.InvariantCulture),
-            timeMax = new DateTimeOffset(monday.Date.AddDays(7)).ToString("o", CultureInfo.InvariantCulture),
+            timeMax = new DateTimeOffset(monday.Date.AddDays(7).AddHours(1)).ToString("o", CultureInfo.InvariantCulture),
             timeZone = LocalZone, includeDeclinedInvites = false
         };
         string text = await CallAsync(ListTool, arguments, cancel);
         return CalendarWeek.Read(ReadPayload(text, false), monday);
     }
 
-    public async Task<bool> CreateEventAsync(CalendarEntry item, CancellationToken cancel)
+    public async Task<bool> SaveEventAsync(CalendarEntry item, CalendarEntry? original, CancellationToken cancel)
     {
         if (!item.Source.CanWrite || string.IsNullOrWhiteSpace(item.Source.CalendarId) ||
             string.IsNullOrWhiteSpace(item.Source.AccountId))
@@ -184,13 +185,26 @@ internal sealed class CalendarClient
         object When(DateTime value) => item.AllDay
             ? new { date = value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }
             : new { dateTime = new DateTimeOffset(value).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture), timeZone = zone };
-        var entry = new
+        var calendar = new { accountId = item.Source.AccountId, calendarId = item.Source.CalendarId };
+        var period = new { type = item.AllDay ? "DATE" : "DATE_TIME", start = When(item.Start), end = When(item.End) };
+        string text;
+        if (original != null)
         {
-            calendar = new { accountId = item.Source.AccountId, calendarId = item.Source.CalendarId },
-            summary = item.Title,
-            period = new { type = item.AllDay ? "DATE" : "DATE_TIME", start = When(item.Start), end = When(item.End) }
-        };
-        string text = await CallAsync(CreateTool, new { events = new[] { entry }, timeZone = zone }, cancel);
+            if (!original.Editable || original.Source.Key != item.Source.Key)
+                throw new NotionException("This event can’t be edited in this calendar.");
+            var update = new Dictionary<string, object>();
+            if (item.Title != original.Title) update["summary"] = item.Title;
+            if (item.Start != original.Start || item.End != original.End || item.AllDay != original.AllDay)
+                update["period"] = period;
+            if (update.Count == 0) return true;
+            var change = new { @event = new { calendar, eventId = original.EventId }, updateType = "UPDATE", update };
+            text = await CallAsync(UpdateTool, new { updates = new[] { change }, timeZone = zone }, cancel);
+        }
+        else
+        {
+            var entry = new { calendar, summary = item.Title, period };
+            text = await CallAsync(CreateTool, new { events = new[] { entry }, timeZone = zone }, cancel);
+        }
         var payload = ReadPayload(text, true);
         if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("errors", out var errors)
             && errors.ValueKind == JsonValueKind.Array && errors.GetArrayLength() > 0)
@@ -249,7 +263,7 @@ internal sealed class CalendarClient
                 continue;
             }
             if (!response.IsSuccessStatusCode)
-                throw new NotionException(tool == CreateTool ? Unconfirmed :
+                throw new NotionException(tool != ListTool ? Unconfirmed :
                     $"Calendar request failed ({(int)response.StatusCode}). Try refreshing.");
             return await response.Content.ReadAsStringAsync(cancel);
         }
@@ -271,7 +285,7 @@ internal sealed class CalendarClient
             if (!rpc.TryGetProperty("id", out _)) continue;
             if (!rpc.TryGetProperty("result", out var result) ||
                 (result.TryGetProperty("isError", out var failed) && failed.GetBoolean()))
-                throw new NotionException(creating ? "Notion couldn’t add this event. Check the calendar and your write access." :
+                throw new NotionException(creating ? "Notion couldn’t save this event. Check the calendar and your write access." :
                     "Notion couldn’t load events. Check your calendar access and refresh.");
             if (result.TryGetProperty("structuredContent", out var obj) && obj.ValueKind == JsonValueKind.Object
                 && (creating || obj.TryGetProperty("accounts", out _)))

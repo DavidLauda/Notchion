@@ -187,6 +187,7 @@ internal sealed class NotionClient
             return null;
 
         string time = "No due date";
+        DateOnly? localDay = null;
         if (!undated)
         {
             string? start = date.GetProperty("start").GetString();
@@ -200,6 +201,7 @@ internal sealed class NotionClient
                 dueDay = DateOnly.FromDateTime(timed.LocalDateTime);
                 clock = timed.LocalDateTime.ToString("t");
             }
+            localDay = dueDay;
             if (dueDay < today)
             {
                 if (!selection.IncludeOverdue || done)
@@ -220,6 +222,9 @@ internal sealed class NotionClient
         return new NotchTask(string.IsNullOrWhiteSpace(name) ? "Untitled task" : name, time,
             done, page.GetProperty("id").GetString(), statusId, undated)
         {
+            DueDay = localDay,
+            DueStart = undated ? null : date.GetProperty("start").GetString(),
+            DueEnd = !undated && date.TryGetProperty("end", out var endValue) ? endValue.GetString() : null,
             StatusName = statusName,
             StatusColor = statusColor
         };
@@ -260,12 +265,73 @@ internal sealed class NotionClient
             ?? throw new NotionException("Notion didn’t return the new task’s ID. Check the database before trying again.");
     }
 
+    public async Task UpdateTaskAsync(NotionSettings settings, NotchTask task, string title, DateOnly? due,
+        string? statusId, CancellationToken cancel)
+    {
+        var changes = new Dictionary<string, object>();
+        if (title != task.Title)
+            changes[settings.TitlePropertyId] = new { title = new[] { new { type = "text", text = new { content = title } } } };
+        if (statusId != null && statusId != task.StatusId && settings.CompletionType == "status")
+            changes[settings.CompletionPropertyId] = new { status = new { id = statusId } };
+        if (due != task.DueDay)
+        {
+            // Shift both ends of an existing range without discarding its time of day.
+            string Shift(string original, int days) => original.Length == 10
+                ? IsoDay(DateOnly.ParseExact(original, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(days))
+                : DateTimeOffset.Parse(original, CultureInfo.InvariantCulture).LocalDateTime.AddDays(days)
+                    .ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+            int delta = (due?.DayNumber ?? 0) - (task.DueDay?.DayNumber ?? 0);
+            changes[settings.DuePropertyId] = due == null ? new { date = (object?)null } :
+                new { date = new {
+                    start = task.DueStart == null ? IsoDay(due.Value) : Shift(task.DueStart, delta),
+                    end = task.DueEnd == null ? null : Shift(task.DueEnd, delta)
+                } };
+        }
+        if (changes.Count == 0) return;
+        using var response = await SendAsync(HttpMethod.Patch, $"pages/{Guid.Parse(task.PageId!):D}",
+            new { properties = changes }, cancel);
+    }
+
+    public async Task CreateNoteAsync(string sourceId, string text, CancellationToken cancel)
+    {
+        var columns = await GetPropertiesAsync(sourceId, cancel);
+        var title = columns.Single(p => p.Type == "title");
+        var date = columns.FirstOrDefault(p => p.Type == "date" && p.Name == "Date");
+        string[] parts = text.Trim().ReplaceLineEndings("\n").Split('\n', 2);
+        if (parts[0].Length > 2000) throw new NotionException("Keep the first line under 2,001 characters.");
+        var properties = new Dictionary<string, object> {
+            [title.Id] = new { title = new[] { new { type = "text", text = new { content = parts[0].Trim() } } } }
+        };
+        if (date != null) properties[date.Id] = new { date = new { start = IsoDay(DateOnly.FromDateTime(DateTime.Today)) } };
+        var children = new List<object>();
+        if (parts.Length > 1)
+        {
+            var body = parts[1].Trim();
+            while (body.Length != 0)
+            {
+                int count = Math.Min(body.Length, 2000);
+                if (char.IsHighSurrogate(body[count - 1])) count--;
+                if (count == 0) throw new NotionException("Check the last character in the note.");
+                children.Add(new { @object = "block", type = "paragraph", paragraph = new {
+                    rich_text = new[] { new { type = "text", text = new { content = body[..count] } } }
+                } });
+                body = body[count..];
+            }
+        }
+        using var response = await SendAsync(HttpMethod.Post, "pages", new {
+            parent = new { type = "data_source_id", data_source_id = Guid.Parse(sourceId).ToString("D") },
+            properties, children
+        }, cancel);
+        if (!response.RootElement.TryGetProperty("id", out _))
+            throw new NotionException("Check Notes in Notion before saving again.");
+    }
+
     private static string IsoDay(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private async Task<JsonDocument> SendAsync(HttpMethod method, string path, object? body, CancellationToken cancel)
     {
         bool creatingTask = method == HttpMethod.Post && path == "pages";
-        const string uncertainCreate = "Couldn’t confirm the new task. Check the database before trying again.";
+        const string uncertainCreate = "Couldn’t confirm the new page. Check the database before trying again.";
         using var request = new HttpRequestMessage(method, new Uri("https://api.notion.com/v1/" + path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("Notion-Version", "2026-12-01");

@@ -11,6 +11,7 @@ namespace Notchion;
 public partial class NewEventWindow : Window
 {
     private readonly CalendarClient client;
+    private readonly CalendarEntry? original;
     private readonly HashSet<string> hidden;
     private bool saving;
     private DateTime previousStart;
@@ -18,9 +19,10 @@ public partial class NewEventWindow : Window
     internal bool Confirmed { get; private set; }
 
     internal NewEventWindow(CalendarClient client, CalendarSource[] sources, HashSet<string> hidden,
-        DateTime selected, string? lastDestination)
+        DateTime selected, string? lastDestination, CalendarEntry? original = null)
     {
         this.client = client;
+        this.original = original;
         this.hidden = hidden;
         InitializeComponent();
         var writable = sources.Where(s => s.CanWrite).ToArray();
@@ -37,6 +39,27 @@ public partial class NewEventWindow : Window
         StartDay.SelectedDate = previousStart.Date;
         StartTime.Text = Clock(previousStart);
         SetEnd(previousStart.AddHours(1));
+        if (original != null)
+        {
+            Heading.Text = "Edit event";
+            AddEvent.Content = "Save changes";
+            EventTitle.Text = original.Title;
+            Destination.SelectedItem = original.Source;
+            Destination.IsEnabled = false;
+            AllDay.IsChecked = original.AllDay;
+            previousStart = original.Start;
+            StartDay.SelectedDate = previousStart.Date;
+            StartTime.Text = Clock(previousStart);
+            var end = original.AllDay && original.End > original.Start ? original.End.AddDays(-1) : original.End;
+            SetEnd(end);
+            if (original.AllDay) EndTime.Text = "01:00";
+            if (original.Meeting || original.Recurring)
+            {
+                EditNotice.Visibility = Visibility.Visible;
+                EditNotice.Text = (original.Recurring ? "Changes may affect the recurring series. " : "") +
+                    (original.Meeting ? "Saving may notify attendees." : "");
+            }
+        }
         StartDay.SelectedDateChanged += (_, _) => MoveStart();
         StartTime.DropDownClosed += (_, _) => MoveStart();
         StartTime.LostKeyboardFocus += (_, _) => MoveStart();
@@ -155,7 +178,12 @@ public partial class NewEventWindow : Window
             ShowMessage(allDay ? "End date must be on or after the start date." : "End time must be after the start. For overnight events, change the end date.");
             return null;
         }
-        return new CalendarEntry(source, title, start, end, allDay);
+        if (original != null && original.AllDay == allDay)
+        {
+            if (start == original.Start.AddTicks(-(original.Start.Ticks % TimeSpan.TicksPerMinute))) start = original.Start;
+            if (end == original.End.AddTicks(-(original.End.Ticks % TimeSpan.TicksPerMinute))) end = original.End;
+        }
+        return new CalendarEntry(source, title, start, end, allDay) { EventId = original?.EventId };
     }
 
     private async void Save(object sender, RoutedEventArgs e)
@@ -163,10 +191,10 @@ public partial class NewEventWindow : Window
         if (saving || ReadEvent() is not { } item) return;
         saving = true;
         Fields.IsEnabled = Cancel.IsEnabled = AddEvent.IsEnabled = false;
-        ShowMessage("Adding event…");
+        ShowMessage("Saving event…");
         try
         {
-            Confirmed = await client.CreateEventAsync(item, CancellationToken.None);
+            Confirmed = await client.SaveEventAsync(item, original, CancellationToken.None);
             Submitted = item;
         }
         catch (NotionException ex) { ShowMessage(ex.Message); }

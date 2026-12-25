@@ -13,6 +13,10 @@ internal sealed record CalendarSource(string AccountId, string CalendarId, strin
 
 internal sealed record CalendarEntry(CalendarSource Source, string Title, DateTime Start, DateTime End, bool AllDay)
 {
+    public string? EventId { get; init; }
+    public bool Recurring { get; init; }
+    public bool Meeting { get; init; }
+    public bool Editable => Source.CanWrite && !string.IsNullOrWhiteSpace(EventId);
     public bool On(DateTime day) => Start < day.Date.AddDays(1) && (End > day.Date || Start.Date == day.Date);
     public string TimeOn(DateTime day)
     {
@@ -25,6 +29,17 @@ internal sealed record CalendarEntry(CalendarSource Source, string Title, DateTi
 
 internal sealed record CalendarWeek(DateTime Monday, CalendarSource[] Sources, CalendarEntry[] Entries, bool Partial)
 {
+    public CalendarEntry? Upcoming(DateTime now, HashSet<string> hidden)
+    {
+        // Ignore all-day dates and long course blocks that would take over the notch.
+        var candidates = Entries.Where(item => !item.AllDay && !hidden.Contains(item.Source.Key) &&
+            item.End > now && item.End - item.Start < TimeSpan.FromDays(1) &&
+            item.Start <= now.AddHours(1)).ToArray();
+        var next = candidates.Where(e => e.Start > now).MinBy(e => e.Start);
+        if (next != null && next.Start <= now.AddMinutes(10)) return next;
+        return candidates.Where(e => e.Start <= now).MaxBy(e => e.Start) ?? next;
+    }
+
     public static DateTime StartOf(DateTime day) => day.Date.AddDays(-((int)day.DayOfWeek + 6) % 7);
 
     public static CalendarWeek Read(JsonElement data, DateTime monday)
@@ -59,7 +74,12 @@ internal sealed record CalendarWeek(DateTime Monday, CalendarSource[] Sources, C
                     }
                     if (!TryDate(period, "end", out var end, out _)) end = allDay ? start.AddDays(1) : start;
                     string? title = item.TryGetProperty("summary", out var summary) ? summary.GetString() : null;
-                    entries.Add(new(source, string.IsNullOrWhiteSpace(title) ? "Busy" : title, start, end, allDay));
+                    entries.Add(new(source, string.IsNullOrWhiteSpace(title) ? "Busy" : title, start, end, allDay)
+                    {
+                        EventId = item.TryGetProperty("eventId", out var id) ? id.GetString() : null,
+                        Meeting = item.TryGetProperty("isMeeting", out var meeting) && meeting.ValueKind == JsonValueKind.True,
+                        Recurring = item.TryGetProperty("isRecurring", out var recurring) && recurring.ValueKind == JsonValueKind.True
+                    });
                 }
             }
         }

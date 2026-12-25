@@ -16,9 +16,11 @@
                     Click="OpenPanel" Foreground="{StaticResource Ink}">
                 <StackPanel Orientation="Horizontal">
                     <local:ProgressRing x:Name="SmallRing" Width="17" Height="17"/>
-                    <TextBlock x:Name="Summary" Margin="8,0,12,0" VerticalAlignment="Center"
+                    <Path x:Name="CompactIcon" Style="{StaticResource Icon}" Visibility="Collapsed"/>
+                    <TextBlock x:Name="Summary" Margin="8,0,0,0" VerticalAlignment="Center"
                                FontSize="12" FontWeight="SemiBold" MaxWidth="111" TextTrimming="CharacterEllipsis"/>
-                    <Path Style="{StaticResource Icon}" Data="M 1,1 L 5,5 9,1" Opacity=".65"/>
+                    <TextBlock x:Name="DetailText" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource AccentText}"/>
+                    <Path Style="{StaticResource Icon}" Data="M 1,1 L 5,5 9,1" Opacity=".65" Margin="12,0,0,0"/>
                 </StackPanel>
             </Button>
             <Grid x:Name="Details" Visibility="Collapsed">
@@ -103,6 +105,15 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Button x:Name="EditTask" Grid.Column="1" Style="{StaticResource Action}" Click="EditTaskClicked"
+                                                    MinWidth="26" Width="26" Height="28" Margin="2,0,0,0" ToolTip="Edit task"
+                                                    AutomationProperties.Name="{Binding Title, StringFormat=Edit task {0}}">
+                                                <Path Style="{StaticResource Icon}" Data="M 1,13 L 2,9 10,1 13,4 5,12 Z M 8,3 L 11,6"/>
+                                            </Button>
                                             <CheckBox x:Name="CheckTask" Style="{StaticResource TaskRow}"
                                                       IsChecked="{Binding Done, Mode=OneWay}" Click="TaskClicked"/>
                                             <Grid x:Name="StatusTask" Height="{StaticResource TaskRowHeight}" Visibility="Collapsed">
@@ -140,6 +151,9 @@
                                             </Grid>
                                         </Grid>
                                         <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Editable}" Value="False">
+                                                <Setter TargetName="EditTask" Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
                                             <DataTrigger Binding="{Binding HasStatus}" Value="True">
                                                 <Setter TargetName="CheckTask" Property="Visibility" Value="Collapsed"/>
                                                 <Setter TargetName="StatusTask" Property="Visibility" Value="Visible"/>
@@ -185,6 +199,19 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
+                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="76,0,0,0">
+                    <Button x:Name="QuickNote" Style="{StaticResource Action}" Click="CaptureNote"
+                            ToolTip="Quick note (Ctrl+N)" AutomationProperties.Name="Quick note" Visibility="Collapsed">
+                        <Path Style="{StaticResource Icon}" Data="M 1,1 H 15 V 10 L 10,15 H 1 Z M 10,15 V 10 H 15 M 4,5 H 11 M 4,8 H 7"/>
+                    </Button>
+                    <Button x:Name="TimerButton" Style="{StaticResource Action}" Click="OpenTimer"
+                            ToolTip="Focus timer" AutomationProperties.Name="Focus timer">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Data="M 8,4 A 6,6 0 1 1 7.99,4 M 6,1 H 10 M 8,1 V 4 M 8,10 L 10,7 M 12,5 L 14,3"/>
+                            <TextBlock x:Name="TimerLabel" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource AccentText}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Grid>
         </Grid>
     </Border>

@@ -4,7 +4,7 @@
         Title="New task" Width="408" WindowStartupLocation="CenterOwner"
         Style="{StaticResource DialogWindow}">
     <StackPanel Margin="23,19,23,18">
-        <TextBlock Text="New task" FontSize="23" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="23" FontWeight="SemiBold"/>
         <StackPanel x:Name="Fields">
             <Label Content="Task _name" Target="{Binding ElementName=TaskName}" Style="{StaticResource FieldLabel}"/>
             <TextBox x:Name="TaskName" Style="{StaticResource TextField}" MaxLength="2000"/>
